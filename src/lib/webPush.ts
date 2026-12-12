@@ -1,4 +1,4 @@
-import webpush from "web-push";
+import { setVapidDetails, sendNotification } from "web-push";
 import { prisma } from "@/lib/prisma";
 
 let configured = false;
@@ -12,7 +12,7 @@ function ensureVapidConfigured(): boolean {
 
   if (!publicKey || !privateKey) return false;
 
-  webpush.setVapidDetails(subject, publicKey, privateKey);
+  setVapidDetails(subject, publicKey, privateKey);
   configured = true;
   return true;
 }
@@ -35,7 +35,7 @@ export async function sendPushToAll(payload: {
   await Promise.allSettled(
     subscriptions.map(async (sub) => {
       try {
-        await webpush.sendNotification(
+        await sendNotification(
           {
             endpoint: sub.endpoint,
             keys: { p256dh: sub.p256dh, auth: sub.auth },
