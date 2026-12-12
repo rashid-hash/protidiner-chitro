@@ -13,6 +13,7 @@ import { sendPushToAll } from "@/lib/webPush";
 import {
   RSS_FEEDS,
   RssItem,
+  fetchFullArticleText,
   fetchRssFeed,
   rewriteNewsWithAI,
 } from "@/lib/rssFetcher";
@@ -279,9 +280,12 @@ export async function importRssDraftAction(input: {
   const catObj = NAV_CATEGORIES.find((c) => c.slug === input.categorySlug);
   const category = catObj?.name || "জাতীয়";
 
+  // মূল নিউজ লিংক থেকে পূর্ণাঙ্গ টেক্সট আনার চেষ্টা করবে
+  const fullText = input.link ? await fetchFullArticleText(input.link) : "";
+
   let finalTitle = input.title;
   let finalExcerpt = input.summary.slice(0, 220) || input.title;
-  let finalContent = `${input.summary}\n\n[সম্পাদকীয় নোট: মূল সূত্র (${input.source}) থেকে সংগৃহীত প্রাথমিক তথ্য। প্রকাশের আগে নিজস্ব ভাষায় তথ্য যাচাই ও সম্পাদনা করুন।]`;
+  let finalContent = `${fullText || input.summary}\n\n[সম্পাদকীয় নোট: মূল সূত্র (${input.source}) থেকে সংগৃহীত প্রাথমিক তথ্য। প্রকাশের আগে নিজস্ব ভাষায় তথ্য যাচাই ও সম্পাদনা করুন।]`;
   let aiUsed = false;
   let aiError: string | undefined;
 
@@ -289,6 +293,7 @@ export async function importRssDraftAction(input: {
     const aiResult = await rewriteNewsWithAI({
       title: input.title,
       summary: input.summary,
+      fullText,
       category,
     });
     if (aiResult.data) {

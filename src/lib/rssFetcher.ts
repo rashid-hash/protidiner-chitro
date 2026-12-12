@@ -38,9 +38,9 @@ export const RSS_FEEDS: RssFeedSource[] = [
     label: "জাতীয় ও রাজনীতি",
     categorySlug: "politics",
     urls: [
-      "https://news.google.com/rss/search?q=%E0%A6%B0%E0%A6%BE%E0%A6%9C%E0%A6%A8%E0%A7%80%E0%A6%A4%E0%A6%BF+%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6&hl=bn&gl=BD&ceid=BD:bn",
-      "https://www.bing.com/news/search?q=%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6+%E0%A6%B0%E0%A6%BE%E0%A6%9C%E0%A6%A8%E0%A7%80%E0%A6%A4%E0%A6%BF&format=rss",
+      "https://www.prothomalo.com/feed/",
       "https://feeds.bbci.co.uk/bengali/rss.xml",
+      "https://news.google.com/rss/search?q=%E0%A6%B0%E0%A6%BE%E0%A6%9C%E0%A6%A8%E0%A7%80%E0%A6%A4%E0%A6%BF+%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6&hl=bn&gl=BD&ceid=BD:bn",
     ],
   },
   {
@@ -129,11 +129,15 @@ function parseFeedXml(xml: string, feedUrl: string): RssItem[] {
         const rawSource = extractTag(block, "source");
         const cleanTitle =
           rawTitle.replace(/\s*-\s*[^-]+$/, "").trim() || rawTitle;
+        const contentEncoded = extractTag(block, "content:encoded");
+        const desc = extractTag(block, "description");
+        const summary =
+          contentEncoded.length > desc.length ? contentEncoded : desc || cleanTitle;
 
         return {
           title: cleanTitle,
           link: extractTag(block, "link"),
-          summary: extractTag(block, "description") || cleanTitle,
+          summary,
           source: detectSourceName(feedUrl, rawSource),
           pubDate: extractTag(block, "pubDate"),
         };
@@ -147,10 +151,12 @@ function parseFeedXml(xml: string, feedUrl: string): RssItem[] {
       .slice(0, 12)
       .map((block) => {
         const title = extractTag(block, "title");
+        const contentText = extractTag(block, "content");
+        const summaryText = extractTag(block, "summary");
         const summary =
-          extractTag(block, "summary") ||
-          extractTag(block, "content") ||
-          title;
+          contentText.length > summaryText.length
+            ? contentText
+            : summaryText || title;
 
         return {
           title,
@@ -207,6 +213,69 @@ export async function fetchRssFeed(
   throw new Error(`RSS ফিড লোড করা যায়নি (${lastError})`);
 }
 
+// মূল নিউজ লিংক থেকে পূর্ণাঙ্গ সংবাদের টেক্সট সংগ্রহ করে
+export async function fetchFullArticleText(url: string): Promise<string> {
+  if (!url || !url.startsWith("http")) return "";
+
+  try {
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "bn-BD,bn;q=0.9,en;q=0.8",
+      },
+      redirect: "follow",
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (!res.ok) return "";
+
+    // Google News রিডাইরেক্ট পেজে আটকে থাকলে স্কিপ করবে
+    if (
+      res.url.includes("news.google.com") ||
+      res.url.includes("consent.google.com")
+    ) {
+      return "";
+    }
+
+    const html = await res.text();
+    const cleaned = html
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
+      .replace(/<header[\s\S]*?<\/header>/gi, " ")
+      .replace(/<footer[\s\S]*?<\/footer>/gi, " ")
+      .replace(/<nav[\s\S]*?<\/nav>/gi, " ")
+      .replace(/<aside[\s\S]*?<\/aside>/gi, " ");
+
+    const articleMatch =
+      cleaned.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i) ||
+      cleaned.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
+
+    const scope = articleMatch ? articleMatch[1] : cleaned;
+    const pMatches = scope.match(/<p\b[^>]*>[\s\S]*?<\/p>/gi) || [];
+
+    const paragraphs = pMatches
+      .map((p) => decodeAndStripHtml(p))
+      .filter(
+        (text) =>
+          text.length >= 45 &&
+          !text.toLowerCase().includes("cookie") &&
+          !text.toLowerCase().includes("javascript") &&
+          !text.toLowerCase().includes("all rights reserved")
+      );
+
+    // ডুপ্লিকেট প্যারাগ্রাফ বাদ দিয়ে সর্বোচ্চ ৪৫০০ ক্যারেক্টার নেবে
+    const unique = Array.from(new Set(paragraphs));
+    const joined = unique.join("\n\n").slice(0, 4500).trim();
+    return joined.length >= 120 ? joined : "";
+  } catch {
+    return "";
+  }
+}
+
 function cleanJsonString(raw: string): string {
   return raw
     .trim()
@@ -233,8 +302,8 @@ async function callGeminiModel(
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
             responseMimeType: "application/json",
-            temperature: 0.4,
-            maxOutputTokens: 1024,
+            temperature: 0.65,
+            maxOutputTokens: 2500,
             responseSchema: {
               type: "OBJECT",
               properties: {
@@ -264,7 +333,6 @@ async function callGeminiModel(
     const parts: Array<{ text?: string; thought?: boolean }> =
       data?.candidates?.[0]?.content?.parts || [];
 
-    // থিংকিং মডেল হলে মূল আউটপুট অংশটি (non-thought) আলাদাভাবে নেবে
     const rawText =
       parts.find((p) => !p.thought && typeof p.text === "string")?.text ||
       parts[parts.length - 1]?.text;
@@ -334,7 +402,6 @@ async function discoverAvailableFlashModel(
       );
     });
 
-    // দ্রুত রেসপন্সের জন্য আগে flash-lite মডেলকে প্রাধান্য দেবে
     const match =
       validModels.find((m) => (m.name || "").toLowerCase().includes("lite")) ||
       validModels[0];
@@ -348,6 +415,7 @@ async function discoverAvailableFlashModel(
 export async function rewriteNewsWithAI(input: {
   title: string;
   summary: string;
+  fullText?: string;
   category: string;
 }): Promise<AiRewriteResult> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -355,11 +423,25 @@ export async function rewriteNewsWithAI(input: {
     return { error: "সার্ভারে GEMINI_API_KEY পাওয়া যায়নি।" };
   }
 
-  const prompt = `তুমি বাংলাদেশের 'প্রতিদিনের চিত্র' নিউজ পোর্টালের একজন সাব-এডিটর। নিচের সূত্র থেকে মৌলিক, নিরপেক্ষ ও প্রমিত বাংলায় একটি সংক্ষিপ্ত সংবাদ ড্রাফট লেখো (কপি-পেস্ট বা কাল্পনিক তথ্য ছাড়া)। ৩টি ছোট প্যারাগ্রাফে সাজাও।
+  const hasFullText = Boolean(input.fullText && input.fullText.length >= 120);
+  const sourceBody = hasFullText ? input.fullText : input.summary;
+
+  const prompt = `তুমি বাংলাদেশের জনপ্রিয় অনলাইন নিউজ পোর্টাল 'প্রতিদিনের চিত্র'-এর একজন অভিজ্ঞ সিনিয়র নিউজ এডিটর। নিচের সূত্রের তথ্য অবলম্বনে সম্পূর্ণ মৌলিক, বিস্তারিত ও প্রমিত সাংবাদিক বাংলায় একটি পূর্ণাঙ্গ সংবাদ প্রতিবেদন তৈরি করো।
+
+কঠোর নির্দেশনা:
+১. নতুন শিরোনাম (title): মূল শিরোনাম কোনোভাবেই হুবহু রাখা যাবে না। সম্পূর্ণ ভিন্ন শব্দচয়ন ও নতুন অ্যাঙ্গেলে আকর্ষণীয়, স্পষ্ট ও SEO-বান্ধব বাংলা শিরোনাম তৈরি করো।
+২. সারসংক্ষেপ (excerpt): ২টি পূর্ণাঙ্গ বাক্যে মূল সংবাদের আকর্ষণীয় সারাংশ লেখো।
+৩. বিস্তারিত সংবাদ (paragraphs): ${
+    hasFullText
+      ? "অন্তত ৫ থেকে ৭টি সমৃদ্ধ ও বিস্তারিত প্যারাগ্রাফে (প্রায় ৩৫০ থেকে ৫০০ শব্দ) পূর্ণাঙ্গ প্রতিবেদন লেখো। প্রথম প্যারাগ্রাফে ঘটনার মূল সারাংশ (কে, কী, কোথায়, কখন), মাঝের প্যারাগ্রাফগুলোতে বিস্তারিত বিবরণ, তথ্য-উপাত্ত ও বক্তব্য এবং শেষ প্যারাগ্রাফে ঘটনার প্রেক্ষাপট ও প্রভাব তুলে ধরো।"
+      : "অন্তত ৪ থেকে ৫টি সুগঠিত প্যারাগ্রাফে (প্রায় ২৫০ থেকে ৩৫০ শব্দ) সংবাদটি স্পষ্টভাবে সাজিয়ে লেখো। মূল ঘটনার পাশাপাশি প্রাসঙ্গিক পটভূমি ও পাঠকের বোঝার জন্য গুরুত্বপূর্ণ দিকগুলো সহজ ভাষায় ব্যাখ্যা করো।"
+  }
+৪. মৌলিকতা ও সততা: মূল সূত্রের কোনো বাক্য হুবহু কপি করা যাবে না; সব বাক্য নিজের ভাষায় নতুন করে সাজাও। তবে মূল তথ্যে নেই এমন কোনো মনগড়া তারিখ, কাল্পনিক নাম বা ভুয়া উদ্ধৃতি তৈরি করবে না।
 
 ক্যাটাগরি: ${input.category}
-শিরোনাম: ${input.title}
-তথ্য: ${input.summary}`;
+মূল শিরোনাম (এটি হুবহু রাখবে না): ${input.title}
+সংগৃহীত তথ্য:
+${sourceBody}`;
 
   const preferred = process.env.GEMINI_MODEL?.trim();
   const candidates = Array.from(
@@ -371,7 +453,7 @@ export async function rewriteNewsWithAI(input: {
   const errors: string[] = [];
 
   for (const model of candidates) {
-    const timeoutMs = model.includes("lite") ? 20000 : 28000;
+    const timeoutMs = model.includes("lite") ? 25000 : 30000;
     const result = await callGeminiModel(model, apiKey, prompt, timeoutMs);
     if (result.data) return result;
     if (result.error) {
@@ -384,7 +466,7 @@ export async function rewriteNewsWithAI(input: {
 
   const discovered = await discoverAvailableFlashModel(apiKey);
   if (discovered && !candidates.includes(discovered)) {
-    const retry = await callGeminiModel(discovered, apiKey, prompt, 25000);
+    const retry = await callGeminiModel(discovered, apiKey, prompt, 28000);
     if (retry.data) return retry;
     if (retry.error) errors.push(retry.error);
   }
