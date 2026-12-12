@@ -251,14 +251,18 @@ export async function fetchRssAction(feedId: string): Promise<{
   categorySlug?: string;
   error?: string;
 }> {
-  if (!(await isAdminAuthenticated())) return { error: "অনুমোদিত নয়।" };
+  if (!(await isAdminAuthenticated())) return { error: "অনুমোদিত নয়।" };
 
   const feed = RSS_FEEDS.find((f) => f.id === feedId) || RSS_FEEDS[0];
   try {
-    const items = await fetchRssFeed(feed.url);
+    const items = await fetchRssFeed(feed.urls);
     return { items, categorySlug: feed.categorySlug };
-  } catch {
-    return { error: "সংবাদ ফিড লোড করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।" };
+  } catch (err) {
+    const msg =
+      err instanceof Error
+        ? err.message
+        : "সংবাদ ফিড লোড করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।";
+    return { error: msg };
   }
 }
 

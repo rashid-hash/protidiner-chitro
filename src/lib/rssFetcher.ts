@@ -2,7 +2,7 @@ export interface RssFeedSource {
   id: string;
   label: string;
   categorySlug: string;
-  url: string;
+  urls: string[];
 }
 
 export interface RssItem {
@@ -27,37 +27,61 @@ export const RSS_FEEDS: RssFeedSource[] = [
     id: "bd-top",
     label: "বাংলাদেশ (সর্বশেষ)",
     categorySlug: "national",
-    url: "[https://news.google.com/rss?hl=bn&gl=BD&ceid=BD:bn](https://news.google.com/rss?hl=bn&gl=BD&ceid=BD:bn)",
+    urls: [
+      "https://feeds.bbci.co.uk/bengali/rss.xml",
+      "https://www.prothomalo.com/feed/",
+      "https://news.google.com/rss?hl=bn&gl=BD&ceid=BD:bn",
+    ],
   },
   {
     id: "politics",
     label: "জাতীয় ও রাজনীতি",
     categorySlug: "politics",
-    url: "[https://news.google.com/rss/search?q=%E0%A6%B0%E0%A6%BE%E0%A6%9C%E0%A6%A8%E0%A7%80%E0%A6%A4%E0%A6%BF+%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6&hl=bn&gl=BD&ceid=BD:bn](https://news.google.com/rss/search?q=%E0%A6%B0%E0%A6%BE%E0%A6%9C%E0%A6%A8%E0%A7%80%E0%A6%A4%E0%A6%BF+%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6&hl=bn&gl=BD&ceid=BD:bn)",
+    urls: [
+      "https://news.google.com/rss/search?q=%E0%A6%B0%E0%A6%BE%E0%A6%9C%E0%A6%A8%E0%A7%80%E0%A6%A4%E0%A6%BF+%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6&hl=bn&gl=BD&ceid=BD:bn",
+      "https://www.bing.com/news/search?q=%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6+%E0%A6%B0%E0%A6%BE%E0%A6%9C%E0%A6%A8%E0%A7%80%E0%A6%A4%E0%A6%BF&format=rss",
+      "https://feeds.bbci.co.uk/bengali/rss.xml",
+    ],
   },
   {
     id: "economy",
     label: "অর্থনীতি ও বাজার",
     categorySlug: "economy",
-    url: "[https://news.google.com/rss/search?q=%E0%A6%85%E0%A6%B0%E0%A7%8D%E0%A6%A5%E0%A6%A8%E0%A7%80%E0%A6%A4%E0%A6%BF+%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6&hl=bn&gl=BD&ceid=BD:bn](https://news.google.com/rss/search?q=%E0%A6%85%E0%A6%B0%E0%A7%8D%E0%A6%A5%E0%A6%A8%E0%A7%80%E0%A6%A4%E0%A6%BF+%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6&hl=bn&gl=BD&ceid=BD:bn)",
+    urls: [
+      "https://news.google.com/rss/search?q=%E0%A6%85%E0%A6%B0%E0%A7%8D%E0%A6%A5%E0%A6%A8%E0%A7%80%E0%A6%A4%E0%A6%BF+%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6&hl=bn&gl=BD&ceid=BD:bn",
+      "https://www.bing.com/news/search?q=%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6+%E0%A6%85%E0%A6%B0%E0%A7%8D%E0%A6%A5%E0%A6%A8%E0%A7%80%E0%A6%A4%E0%A6%BF&format=rss",
+      "https://www.prothomalo.com/feed/",
+    ],
   },
   {
     id: "sports",
     label: "খেলাধুলা ও ক্রিকেট",
     categorySlug: "sports",
-    url: "[https://news.google.com/rss/search?q=%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6+%E0%A6%95%E0%A7%8D%E0%A6%B0%E0%A6%BF%E0%A6%95%E0%A7%87%E0%A6%9F+%E0%A6%96%E0%A7%87%E0%A6%B2%E0%A6%BE&hl=bn&gl=BD&ceid=BD:bn](https://news.google.com/rss/search?q=%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6+%E0%A6%95%E0%A7%8D%E0%A6%B0%E0%A6%BF%E0%A6%95%E0%A7%87%E0%A6%9F+%E0%A6%96%E0%A7%87%E0%A6%B2%E0%A6%BE&hl=bn&gl=BD&ceid=BD:bn)",
+    urls: [
+      "https://news.google.com/rss/search?q=%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6+%E0%A6%95%E0%A7%8D%E0%A6%B0%E0%A6%BF%E0%A6%95%E0%A7%87%E0%A6%9F+%E0%A6%96%E0%A7%87%E0%A6%B2%E0%A6%BE&hl=bn&gl=BD&ceid=BD:bn",
+      "https://www.bing.com/news/search?q=%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6+%E0%A6%95%E0%A7%8D%E0%A6%B0%E0%A6%BF%E0%A6%95%E0%A7%87%E0%A6%9F&format=rss",
+      "https://feeds.bbci.co.uk/bengali/rss.xml",
+    ],
   },
   {
     id: "international",
     label: "আন্তর্জাতিক",
     categorySlug: "international",
-    url: "[https://news.google.com/rss/search?q=%E0%A6%86%E0%A6%A8%E0%A7%8D%E0%A6%A4%E0%A6%B0%E0%A7%8D%E0%A6%9C%E0%A6%BE%E0%A6%A4%E0%A6%BF%E0%A6%95+%E0%A6%B8%E0%A6%82%E0%A6%AC%E0%A6%BE%E0%A6%A6&hl=bn&gl=BD&ceid=BD:bn](https://news.google.com/rss/search?q=%E0%A6%86%E0%A6%A8%E0%A7%8D%E0%A6%A4%E0%A6%B0%E0%A7%8D%E0%A6%9C%E0%A6%BE%E0%A6%A4%E0%A6%BF%E0%A6%95+%E0%A6%B8%E0%A6%82%E0%A6%AC%E0%A6%BE%E0%A6%A6&hl=bn&gl=BD&ceid=BD:bn)",
+    urls: [
+      "https://feeds.bbci.co.uk/bengali/rss.xml",
+      "https://news.google.com/rss/search?q=%E0%A6%86%E0%A6%A8%E0%A7%8D%E0%A6%A4%E0%A6%B0%E0%A7%8D%E0%A6%9C%E0%A6%BE%E0%A6%A4%E0%A6%BF%E0%A6%95+%E0%A6%B8%E0%A6%82%E0%A6%AC%E0%A6%BE%E0%A6%A6&hl=bn&gl=BD&ceid=BD:bn",
+      "https://www.bing.com/news/search?q=%E0%A6%86%E0%A6%A8%E0%A7%8D%E0%A6%A4%E0%A6%B0%E0%A7%8D%E0%A6%9C%E0%A6%BE%E0%A6%A4%E0%A6%BF%E0%A6%95+%E0%A6%B8%E0%A6%82%E0%A6%AC%E0%A6%BE%E0%A6%A6&format=rss",
+    ],
   },
   {
     id: "entertainment",
     label: "বিনোদন",
     categorySlug: "entertainment",
-    url: "[https://news.google.com/rss/search?q=%E0%A6%AC%E0%A6%BF%E0%A6%A8%E0%A7%8B%E0%A6%A6%E0%A6%A8+%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6&hl=bn&gl=BD&ceid=BD:bn](https://news.google.com/rss/search?q=%E0%A6%AC%E0%A6%BF%E0%A6%A8%E0%A7%8B%E0%A6%A6%E0%A6%A8+%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6&hl=bn&gl=BD&ceid=BD:bn)",
+    urls: [
+      "https://news.google.com/rss/search?q=%E0%A6%AC%E0%A6%BF%E0%A6%A8%E0%A7%8B%E0%A6%A6%E0%A6%A8+%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6&hl=bn&gl=BD&ceid=BD:bn",
+      "https://www.bing.com/news/search?q=%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE%E0%A6%A6%E0%A7%87%E0%A6%B6+%E0%A6%AC%E0%A6%BF%E0%A6%A8%E0%A7%8B%E0%A6%A6%E0%A6%A8&format=rss",
+      "https://www.prothomalo.com/feed/",
+    ],
   },
 ];
 
@@ -82,34 +106,107 @@ function extractTag(block: string, tag: string): string {
   return match ? decodeAndStripHtml(match[1]) : "";
 }
 
-export async function fetchRssFeed(feedUrl: string): Promise<RssItem[]> {
-  const res = await fetch(feedUrl, {
-    headers: {
-      "User-Agent": "Mozilla/5.0 (compatible; ProtidinerChitroBot/1.0)",
-    },
-    cache: "no-store",
-  });
+function extractAtomLink(block: string): string {
+  const match = block.match(/<link[^>]*href=["']([^"']+)["'][^>]*\/?>/i);
+  return match ? match[1].trim() : extractTag(block, "link");
+}
 
-  if (!res.ok) {
-    throw new Error("RSS ফিড লোড করা যায়নি।");
+function detectSourceName(url: string, extractedSource: string): string {
+  if (extractedSource) return extractedSource;
+  if (url.includes("bbci.co.uk")) return "বিবিসি বাংলা";
+  if (url.includes("prothomalo.com")) return "প্রথম আলো";
+  if (url.includes("bing.com")) return "বিং নিউজ";
+  return "সংবাদ সূত্র";
+}
+
+function parseFeedXml(xml: string, feedUrl: string): RssItem[] {
+  // ১. RSS 2.0 (<item>) পার্সিং
+  const itemMatches = xml.match(/<item\b[^>]*>[\s\S]*?<\/item>/gi) || [];
+  if (itemMatches.length > 0) {
+    return itemMatches
+      .slice(0, 12)
+      .map((block) => {
+        const rawTitle = extractTag(block, "title");
+        const rawSource = extractTag(block, "source");
+        const cleanTitle =
+          rawTitle.replace(/\s*-\s*[^-]+$/, "").trim() || rawTitle;
+
+        return {
+          title: cleanTitle,
+          link: extractTag(block, "link"),
+          summary: extractTag(block, "description") || cleanTitle,
+          source: detectSourceName(feedUrl, rawSource),
+          pubDate: extractTag(block, "pubDate"),
+        };
+      })
+      .filter((item) => Boolean(item.title));
   }
 
-  const xml = await res.text();
-  const itemMatches = xml.match(/<item>[\s\S]*?<\/item>/gi) || [];
+  // ২. Atom Feed (<entry>) পার্সিং (যেমন: প্রথম আলো)
+  const entryMatches = xml.match(/<entry\b[^>]*>[\s\S]*?<\/entry>/gi) || [];
+  if (entryMatches.length > 0) {
+    return entryMatches
+      .slice(0, 12)
+      .map((block) => {
+        const title = extractTag(block, "title");
+        const summary =
+          extractTag(block, "summary") ||
+          extractTag(block, "content") ||
+          title;
 
-  return itemMatches.slice(0, 12).map((block) => {
-    const rawTitle = extractTag(block, "title");
-    const source = extractTag(block, "source") || "সংবাদ সূত্র";
-    const cleanTitle = rawTitle.replace(/\s*-\s*[^-]+$/, "").trim() || rawTitle;
+        return {
+          title,
+          link: extractAtomLink(block),
+          summary,
+          source: detectSourceName(feedUrl, extractTag(block, "name")),
+          pubDate:
+            extractTag(block, "updated") || extractTag(block, "published"),
+        };
+      })
+      .filter((item) => Boolean(item.title));
+  }
 
-    return {
-      title: cleanTitle,
-      link: extractTag(block, "link"),
-      summary: extractTag(block, "description") || cleanTitle,
-      source,
-      pubDate: extractTag(block, "pubDate"),
-    };
-  });
+  return [];
+}
+
+export async function fetchRssFeed(
+  feedUrls: string | string[]
+): Promise<RssItem[]> {
+  const urls = Array.isArray(feedUrls) ? feedUrls : [feedUrls];
+  let lastError = "কোনো ফিড পাওয়া যায়নি";
+
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          Accept:
+            "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+          "Accept-Language": "bn-BD,bn;q=0.9,en;q=0.8",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      });
+
+      if (!res.ok) {
+        lastError = `HTTP ${res.status}`;
+        continue;
+      }
+
+      const xml = await res.text();
+      const items = parseFeedXml(xml, url);
+      if (items.length > 0) {
+        return items;
+      }
+
+      lastError = "ফিডে কোনো সংবাদ আইটেম পাওয়া যায়নি";
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : "নেটওয়ার্ক টাইমআউট";
+    }
+  }
+
+  throw new Error(`RSS ফিড লোড করা যায়নি (${lastError})`);
 }
 
 function cleanJsonString(raw: string): string {
@@ -127,7 +224,7 @@ export async function rewriteNewsWithAI(input: {
 }): Promise<AiRewriteResult> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
-    return { error: "সার্ভারে GEMINI_API_KEY পাওয়া যায়নি।" };
+    return { error: "সার্ভারে GEMINI_API_KEY পাওয়া যায়নি।" };
   }
 
   const prompt = `তুমি বাংলাদেশের 'প্রতিদিনের চিত্র' নিউজ পোর্টালের একজন সিনিয়র সাব-এডিটর। নিচের সংবাদের সূত্র থেকে সম্পূর্ণ মৌলিক, নিরপেক্ষ ও প্রমিত বাংলায় একটি সংবাদ ড্রাফট তৈরি করো। কোনো কপি-পেস্ট করবে না এবং কোনো কাল্পনিক তথ্য বানাবে না।
@@ -136,14 +233,13 @@ export async function rewriteNewsWithAI(input: {
 মূল শিরোনাম: ${input.title}
 সংক্ষিপ্ত তথ্য: ${input.summary}`;
 
-  // প্রথমে দ্রুততম মডেল চেষ্টা করবে, না পারলে ফলব্যাক মডেল ব্যবহার করবে
   const models = [
     "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
     "gemini-2.0-flash",
   ];
 
-  let lastError = "Gemini API রেসপন্স দেয়নি।";
+  let lastError = "Gemini API রেসপন্স দেয়নি।";
 
   for (const model of models) {
     try {
@@ -164,13 +260,12 @@ export async function rewriteNewsWithAI(input: {
         },
       };
 
-      // 2.5-flash-এ thinking বন্ধ রাখলে ১-২ সেকেন্ডেই উত্তর আসে (Vercel টাইমআউট এড়াতে)
       if (model === "gemini-2.5-flash") {
         generationConfig.thinkingConfig = { thinkingBudget: 0 };
       }
 
       const res = await fetch(
-        `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){model}:generateContent?key=${encodeURIComponent(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
           apiKey
         )}`,
         {
@@ -189,9 +284,8 @@ export async function rewriteNewsWithAI(input: {
         const msg = errJson?.error?.message || `HTTP ${res.status}`;
         lastError = `${model}: ${msg}`;
         console.error("Gemini API Error:", lastError);
-        // API Key ভুল হলে অন্য মডেল চেষ্টা করে লাভ নেই
         if (res.status === 400 && msg.toLowerCase().includes("api key")) {
-          return { error: `API Key সঠিক নয় (${msg})` };
+          return { error: `API Key সঠিক নয় (${msg})` };
         }
         continue;
       }
@@ -205,7 +299,9 @@ export async function rewriteNewsWithAI(input: {
 
       const parsed = JSON.parse(cleanJsonString(rawText));
       const paragraphs: string[] = Array.isArray(parsed?.paragraphs)
-        ? parsed.paragraphs.map((p: unknown) => String(p).trim()).filter(Boolean)
+        ? parsed.paragraphs
+            .map((p: unknown) => String(p).trim())
+            .filter(Boolean)
         : [];
 
       if (parsed?.title && parsed?.excerpt && paragraphs.length > 0) {
@@ -221,7 +317,9 @@ export async function rewriteNewsWithAI(input: {
       lastError = `${model}: JSON ফরম্যাট অসম্পূর্ণ`;
     } catch (err) {
       lastError =
-        err instanceof Error ? `${model}: ${err.message}` : `${model}: অজানা এরর`;
+        err instanceof Error
+          ? `${model}: ${err.message}`
+          : `${model}: অজানা এরর`;
       console.error("Gemini Rewrite Exception:", lastError);
     }
   }
