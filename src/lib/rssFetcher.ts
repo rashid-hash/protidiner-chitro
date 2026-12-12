@@ -82,8 +82,10 @@ export async function fetchRssFeed(feedUrl: string): Promise<RssItem[]> {
   });
 
   if (!res.ok) {
-    throw new Error("RSS ফিড লোড করা যায়নি।");
-  }
+      const errText = await res.text();
+      console.error("Gemini API Error:", res.status, errText);
+      return null;
+    }
 
   const xml = await res.text();
   const itemMatches = xml.match(/<item>[\s\S]*?<\/item>/gi) || [];
