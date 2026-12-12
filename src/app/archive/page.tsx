@@ -23,7 +23,7 @@ interface ArchivePageProps {
 export default async function ArchivePage({ searchParams }: ArchivePageProps) {
   const { date = "", category = "" } = await searchParams;
 
-  const where: Prisma.ArticleWhereInput = {};
+  const where: Prisma.ArticleWhereInput = { status: "PUBLISHED" };
 
   if (category) {
     where.categorySlug = category;

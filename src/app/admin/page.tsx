@@ -12,23 +12,31 @@ export default async function AdminPage() {
 
   const rows = await prisma.article.findMany({
     orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      title: true,
-      slug: true,
-      category: true,
-      type: true,
-      isLead: true,
-      isBreaking: true,
-      views: true,
-      createdAt: true,
-    },
   });
 
   const articles = rows.map((r) => ({
-    ...r,
+    id: r.id,
+    title: r.title,
+    slug: r.slug,
+    excerpt: r.excerpt,
+    content: r.content,
+    category: r.category,
+    categorySlug: r.categorySlug,
+    division: r.division || "",
+    reporter: r.reporter,
+    image: r.image,
+    videoUrl: r.videoUrl || "",
+    videoDuration: r.videoDuration || "",
+    type: r.type,
+    status: r.status,
+    sourceUrl: r.sourceUrl || "",
+    isLead: r.isLead,
+    isBreaking: r.isBreaking,
+    views: r.views,
     createdAt: r.createdAt.toISOString(),
   }));
 
-  return <AdminDashboardClient articles={articles} />;
+  const hasAiKey = Boolean(process.env.GEMINI_API_KEY);
+
+  return <AdminDashboardClient articles={articles} hasAiKey={hasAiKey} />;
 }

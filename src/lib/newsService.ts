@@ -1,5 +1,6 @@
 import { Article } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { isAdminAuthenticated } from "@/lib/auth";
 import { NewsArticle, NewsType } from "@/types/news";
 import { formatRelativeBanglaTime } from "@/lib/banglaDate";
 import {
@@ -38,6 +39,7 @@ function mapDbToNews(item: Article): NewsArticle {
 
 export async function getHomePageData() {
   const articles = await prisma.article.findMany({
+    where: { status: "PUBLISHED" },
     orderBy: { createdAt: "desc" },
     take: 30,
   });
@@ -86,7 +88,7 @@ export async function getHomePageData() {
 
 export async function getBreakingHeadlines(): Promise<string[]> {
   const rows = await prisma.article.findMany({
-    where: { isBreaking: true },
+    where: { status: "PUBLISHED", isBreaking: true },
     orderBy: { createdAt: "desc" },
     select: { title: true },
     take: 10,
@@ -99,16 +101,22 @@ export async function getArticleBySlugDb(
 ): Promise<NewsArticle | undefined> {
   const slug = decodeURIComponent(rawSlug);
   const dbArticle = await prisma.article.findUnique({ where: { slug } });
+
   if (dbArticle) {
-    // ভিউ কাউন্ট ১ বাড়ানো (ব্যাকগ্রাউন্ডে)
-    await prisma.article
-      .update({
-        where: { id: dbArticle.id },
-        data: { views: { increment: 1 } },
-      })
-      .catch(() => {});
+    if (dbArticle.status !== "PUBLISHED") {
+      const isAdmin = await isAdminAuthenticated();
+      if (!isAdmin) return undefined;
+    } else {
+      await prisma.article
+        .update({
+          where: { id: dbArticle.id },
+          data: { views: { increment: 1 } },
+        })
+        .catch(() => {});
+    }
     return mapDbToNews(dbArticle);
   }
+
   return getMockAll().find((item) => item.slug === slug);
 }
 
@@ -116,7 +124,10 @@ export async function getRelatedNewsDb(
   excludeSlug: string
 ): Promise<NewsArticle[]> {
   const rows = await prisma.article.findMany({
-    where: { slug: { not: decodeURIComponent(excludeSlug) } },
+    where: {
+      status: "PUBLISHED",
+      slug: { not: decodeURIComponent(excludeSlug) },
+    },
     orderBy: { createdAt: "desc" },
     take: 6,
   });
@@ -130,7 +141,7 @@ export async function getCategoryNewsDb(
   categorySlug: string,
   division?: string
 ): Promise<NewsArticle[]> {
-  const where: Record<string, unknown> = {};
+  const where: Record<string, unknown> = { status: "PUBLISHED" };
 
   if (categorySlug !== "trending" && categorySlug !== "all") {
     if (division) {
@@ -148,12 +159,14 @@ export async function getCategoryNewsDb(
 
   if (rows.length > 0) return rows.map(mapDbToNews);
 
-  // ডেটাবেসে ওই ক্যাটাগরির খবর না থাকলে সর্বশেষ খবর দেখানো
   const fallback = await prisma.article.findMany({
+    where: { status: "PUBLISHED" },
     orderBy: { createdAt: "desc" },
     take: 12,
   });
-  return fallback.length > 0 ? fallback.map(mapDbToNews) : getMockAll().slice(0, 6);
+  return fallback.length > 0
+    ? fallback.map(mapDbToNews)
+    : getMockAll().slice(0, 6);
 }
 
 export async function searchNewsDb(query: string): Promise<NewsArticle[]> {
@@ -162,6 +175,7 @@ export async function searchNewsDb(query: string): Promise<NewsArticle[]> {
 
   const rows = await prisma.article.findMany({
     where: {
+      status: "PUBLISHED",
       OR: [
         { title: { contains: q, mode: "insensitive" } },
         { excerpt: { contains: q, mode: "insensitive" } },

@@ -59,6 +59,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       orderBy: { createdAt: "desc" },
       select: { slug: true, updatedAt: true },
       take: 500,
+      where: { status: "PUBLISHED" },
     });
 
     const articleUrls: MetadataRoute.Sitemap = articles.map((a) => ({

@@ -18,7 +18,10 @@ export async function GET() {
   const fortyEightHoursAgo = new Date(Date.now() - 48 * 60 * 60 * 1000);
 
   let articles = await prisma.article.findMany({
-    where: { createdAt: { gte: fortyEightHoursAgo } },
+    where: {
+      status: "PUBLISHED",
+      createdAt: { gte: fortyEightHoursAgo },
+    },
     orderBy: { createdAt: "desc" },
     select: { slug: true, title: true, createdAt: true },
     take: 100,
@@ -26,6 +29,7 @@ export async function GET() {
 
   if (articles.length === 0) {
     articles = await prisma.article.findMany({
+      where: { status: "PUBLISHED" },
       orderBy: { createdAt: "desc" },
       select: { slug: true, title: true, createdAt: true },
       take: 10,

@@ -21,6 +21,8 @@ model Article {
   videoUrl      String?
   type          String   @default("TEXT") // TEXT | VIDEO | PHOTO
   videoDuration String?
+  status        String   @default("PUBLISHED") // PUBLISHED | DRAFT
+  sourceUrl     String?
   isLead        Boolean  @default(false)
   isBreaking    Boolean  @default(false)
   views         Int      @default(0)
@@ -28,8 +30,10 @@ model Article {
   updatedAt     DateTime @updatedAt
 
   @@index([categorySlug])
+  @@index([status])
   @@index([createdAt])
 }
+
 model PushSubscription {
   id        String   @id @default(cuid())
   endpoint  String   @unique
