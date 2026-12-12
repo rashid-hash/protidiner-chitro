@@ -120,7 +120,6 @@ function detectSourceName(url: string, extractedSource: string): string {
 }
 
 function parseFeedXml(xml: string, feedUrl: string): RssItem[] {
-  // ১. RSS 2.0 (<item>) পার্সিং
   const itemMatches = xml.match(/<item\b[^>]*>[\s\S]*?<\/item>/gi) || [];
   if (itemMatches.length > 0) {
     return itemMatches
@@ -142,7 +141,6 @@ function parseFeedXml(xml: string, feedUrl: string): RssItem[] {
       .filter((item) => Boolean(item.title));
   }
 
-  // ২. Atom Feed (<entry>) পার্সিং (যেমন: প্রথম আলো)
   const entryMatches = xml.match(/<entry\b[^>]*>[\s\S]*?<\/entry>/gi) || [];
   if (entryMatches.length > 0) {
     return entryMatches
@@ -173,7 +171,7 @@ export async function fetchRssFeed(
   feedUrls: string | string[]
 ): Promise<RssItem[]> {
   const urls = Array.isArray(feedUrls) ? feedUrls : [feedUrls];
-  let lastError = "কোনো ফিড পাওয়া যায়নি";
+  let lastError = "কোনো ফিড পাওয়া যায়নি";
 
   for (const url of urls) {
     try {
@@ -200,9 +198,9 @@ export async function fetchRssFeed(
         return items;
       }
 
-      lastError = "ফিডে কোনো সংবাদ আইটেম পাওয়া যায়নি";
+      lastError = "ফিডে কোনো সংবাদ আইটেম পাওয়া যায়নি";
     } catch (err) {
-      lastError = err instanceof Error ? err.message : "নেটওয়ার্ক টাইমআউট";
+      lastError = err instanceof Error ? err.message : "নেটওয়ার্ক টাইমআউট";
     }
   }
 
@@ -217,6 +215,119 @@ function cleanJsonString(raw: string): string {
     .trim();
 }
 
+async function callGeminiModel(
+  model: string,
+  apiKey: string,
+  prompt: string
+): Promise<AiRewriteResult> {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.4,
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                title: { type: "STRING" },
+                excerpt: { type: "STRING" },
+                paragraphs: {
+                  type: "ARRAY",
+                  items: { type: "STRING" },
+                },
+              },
+              required: ["title", "excerpt", "paragraphs"],
+            },
+          },
+        }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(15000),
+      }
+    );
+
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => null);
+      const msg = errJson?.error?.message || `HTTP ${res.status}`;
+      return { error: `${model}: ${msg}` };
+    }
+
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) {
+      return { error: `${model}: খালি উত্তর এসেছে` };
+    }
+
+    const parsed = JSON.parse(cleanJsonString(rawText));
+    const paragraphs: string[] = Array.isArray(parsed?.paragraphs)
+      ? parsed.paragraphs
+          .map((p: unknown) => String(p).trim())
+          .filter(Boolean)
+      : [];
+
+    if (parsed?.title && parsed?.excerpt && paragraphs.length > 0) {
+      return {
+        data: {
+          title: String(parsed.title).trim(),
+          excerpt: String(parsed.excerpt).trim(),
+          content: paragraphs.join("\n\n"),
+        },
+      };
+    }
+
+    return { error: `${model}: JSON ফরম্যাট অসম্পূর্ণ` };
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? `${model}: ${err.message}`
+          : `${model}: অজানা এরর`,
+    };
+  }
+}
+
+async function discoverAvailableFlashModel(
+  apiKey: string
+): Promise<string | null> {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(
+        apiKey
+      )}`,
+      { cache: "no-store", signal: AbortSignal.timeout(5000) }
+    );
+    if (!res.ok) return null;
+
+    const data = await res.json();
+    const list: Array<{
+      name?: string;
+      supportedGenerationMethods?: string[];
+    }> = Array.isArray(data?.models) ? data.models : [];
+
+    const match = list.find(
+      (m) =>
+        m.name &&
+        m.name.toLowerCase().includes("flash") &&
+        !m.name.toLowerCase().includes("image") &&
+        !m.name.toLowerCase().includes("audio") &&
+        !m.name.toLowerCase().includes("tts") &&
+        !m.name.toLowerCase().includes("live") &&
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes("generateContent")
+    );
+
+    return match?.name ? match.name.replace(/^models\//, "") : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function rewriteNewsWithAI(input: {
   title: string;
   summary: string;
@@ -227,102 +338,37 @@ export async function rewriteNewsWithAI(input: {
     return { error: "সার্ভারে GEMINI_API_KEY পাওয়া যায়নি।" };
   }
 
-  const prompt = `তুমি বাংলাদেশের 'প্রতিদিনের চিত্র' নিউজ পোর্টালের একজন সিনিয়র সাব-এডিটর। নিচের সংবাদের সূত্র থেকে সম্পূর্ণ মৌলিক, নিরপেক্ষ ও প্রমিত বাংলায় একটি সংবাদ ড্রাফট তৈরি করো। কোনো কপি-পেস্ট করবে না এবং কোনো কাল্পনিক তথ্য বানাবে না।
+  const prompt = `তুমি বাংলাদেশের 'প্রতিদিনের চিত্র' নিউজ পোর্টালের একজন সিনিয়র সাব-এডিটর। নিচের সংবাদের সূত্র থেকে সম্পূর্ণ মৌলিক, নিরপেক্ষ ও প্রমিত বাংলায় একটি সংবাদ ড্রাফট তৈরি করো। কোনো কপি-পেস্ট করবে না এবং কোনো কাল্পনিক তথ্য বানাবে না। ৩ থেকে ৪টি প্যারাগ্রাফে বিস্তারিত সাজিয়ে লেখো।
 
 ক্যাটাগরি: ${input.category}
 মূল শিরোনাম: ${input.title}
 সংক্ষিপ্ত তথ্য: ${input.summary}`;
 
-  const models = [
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash",
-  ];
+  const preferred = process.env.GEMINI_MODEL?.trim();
+  const candidates = Array.from(
+    new Set([preferred, "gemini-3.8-flash", "gemini-2.5-flash"].filter(Boolean))
+  ) as string[];
 
-  let lastError = "Gemini API রেসপন্স দেয়নি।";
+  const errors: string[] = [];
 
-  for (const model of models) {
-    try {
-      const generationConfig: Record<string, unknown> = {
-        responseMimeType: "application/json",
-        temperature: 0.4,
-        responseSchema: {
-          type: "OBJECT",
-          properties: {
-            title: { type: "STRING" },
-            excerpt: { type: "STRING" },
-            paragraphs: {
-              type: "ARRAY",
-              items: { type: "STRING" },
-            },
-          },
-          required: ["title", "excerpt", "paragraphs"],
-        },
-      };
-
-      if (model === "gemini-2.5-flash") {
-        generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  for (const model of candidates) {
+    const result = await callGeminiModel(model, apiKey, prompt);
+    if (result.data) return result;
+    if (result.error) {
+      errors.push(result.error);
+      if (result.error.toLowerCase().includes("api key not valid")) {
+        return { error: result.error };
       }
-
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
-          apiKey
-        )}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig,
-          }),
-          cache: "no-store",
-        }
-      );
-
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => null);
-        const msg = errJson?.error?.message || `HTTP ${res.status}`;
-        lastError = `${model}: ${msg}`;
-        console.error("Gemini API Error:", lastError);
-        if (res.status === 400 && msg.toLowerCase().includes("api key")) {
-          return { error: `API Key সঠিক নয় (${msg})` };
-        }
-        continue;
-      }
-
-      const data = await res.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) {
-        lastError = `${model}: খালি উত্তর এসেছে`;
-        continue;
-      }
-
-      const parsed = JSON.parse(cleanJsonString(rawText));
-      const paragraphs: string[] = Array.isArray(parsed?.paragraphs)
-        ? parsed.paragraphs
-            .map((p: unknown) => String(p).trim())
-            .filter(Boolean)
-        : [];
-
-      if (parsed?.title && parsed?.excerpt && paragraphs.length > 0) {
-        return {
-          data: {
-            title: String(parsed.title).trim(),
-            excerpt: String(parsed.excerpt).trim(),
-            content: paragraphs.join("\n\n"),
-          },
-        };
-      }
-
-      lastError = `${model}: JSON ফরম্যাট অসম্পূর্ণ`;
-    } catch (err) {
-      lastError =
-        err instanceof Error
-          ? `${model}: ${err.message}`
-          : `${model}: অজানা এরর`;
-      console.error("Gemini Rewrite Exception:", lastError);
     }
   }
 
-  return { error: lastError };
+  // সব হার্ডকোডেড মডেল ব্যর্থ হলে API থেকে সচল Flash মডেল খুঁজে চেষ্টা করবে
+  const discovered = await discoverAvailableFlashModel(apiKey);
+  if (discovered && !candidates.includes(discovered)) {
+    const retry = await callGeminiModel(discovered, apiKey, prompt);
+    if (retry.data) return retry;
+    if (retry.error) errors.push(retry.error);
+  }
+
+  return { error: errors.join(" | ") || "Gemini API রেসপন্স দেয়নি।" };
 }
