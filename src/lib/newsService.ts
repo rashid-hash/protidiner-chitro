@@ -28,6 +28,7 @@ function mapDbToNews(item: Article): NewsArticle {
     image: item.image,
     videoUrl: item.videoUrl || undefined,
     publishedAt: formatRelativeBanglaTime(item.createdAt),
+    isoDate: item.createdAt.toISOString(),
     type: (item.type as NewsType) || "TEXT",
     videoDuration: item.videoDuration || undefined,
     isLead: item.isLead,

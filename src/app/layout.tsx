@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Hind_Siliguri, Noto_Serif_Bengali } from "next/font/google";
 import PwaManager from "@/components/pwa/PwaManager";
+import PushSubscribeButton from "@/components/pwa/PushSubscribeButton";
 import "./globals.css";
 
 const hindSiliguri = Hind_Siliguri({
@@ -82,6 +83,7 @@ export default function RootLayout({
       <body className="font-sans bg-[#f8fafc] text-slate-900 antialiased selection:bg-[#0c4a6e] selection:text-white">
         {children}
         <PwaManager />
+        <PushSubscribeButton/>
       </body>
     </html>
   );

@@ -347,6 +347,10 @@ export default function AdminDashboardClient({
                 <label className="inline-flex items-center gap-2 text-sm font-semibold text-brand-red cursor-pointer">
                   <input type="checkbox" name="isBreaking" className="w-4 h-4 accent-brand-red" />
                   ব্রেকিং নিউজ টিকারে দেখান
+                  <label className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 cursor-pointer">
+  <input type="checkbox" name="sendPush" className="w-4 h-4 accent-emerald-700" />
+  সাবস্ক্রাইবারদের পুশ নোটিফিকেশন পাঠান
+</label>
                 </label>
               </div>
 

@@ -1,6 +1,7 @@
 export type NewsType = "TEXT" | "VIDEO" | "PHOTO";
 
 export interface NewsArticle {
+  isoDate?: string;
   id: string;
   title: string;
   slug: string;

@@ -30,3 +30,10 @@ model Article {
   @@index([categorySlug])
   @@index([createdAt])
 }
+model PushSubscription {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+}

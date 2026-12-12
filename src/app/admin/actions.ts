@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { sendPushToAll } from "@/lib/webPush";
 import {
   clearAdminSession,
   createAdminSession,
@@ -72,6 +73,15 @@ export async function createArticleAction(formData: FormData) {
   const videoDuration = String(formData.get("videoDuration") || "").trim() || null;
   const isLead = formData.get("isLead") === "on";
   const isBreaking = formData.get("isBreaking") === "on";
+  const created = await prisma.article.create
+  
+  if (sendPush) {
+    await sendPushToAll({
+      title: `প্রতিদিনের চিত্র | ${category}`,
+      body: title,
+      url: `/news/${created.slug}`,
+    });
+  }
 
   if (!title || !excerpt || !content || !image) {
     return { error: "শিরোনাম, সংক্ষিপ্তসার, মূল খবর ও ছবি আবশ্যক।" };

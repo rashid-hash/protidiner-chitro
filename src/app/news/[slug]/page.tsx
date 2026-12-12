@@ -13,6 +13,7 @@ import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import BreakingTicker from "@/components/layout/BreakingTicker";
 import ArticleReader from "@/components/news/ArticleReader";
+import NewsJsonLd from "@/components/seo/NewsJsonLd";
 
 export const revalidate = 60;
 
@@ -54,6 +55,7 @@ export default async function NewsDetailPage({ params }: PageProps) {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <NewsJsonLd article="{article}"/>
       <div className="print:hidden">
         <Header formattedDate={formattedDate} />
       </div>
