@@ -270,27 +270,30 @@ export async function importRssDraftAction(input: {
   categorySlug: string;
   useAI: boolean;
 }) {
-  if (!(await isAdminAuthenticated())) return { error: "অনুমোদিত নয়।" };
+  if (!(await isAdminAuthenticated())) return { error: "অনুমোদিত নয়।" };
 
   const catObj = NAV_CATEGORIES.find((c) => c.slug === input.categorySlug);
-  const category = catObj?.name || "জাতীয়";
+  const category = catObj?.name || "জাতীয়";
 
   let finalTitle = input.title;
   let finalExcerpt = input.summary.slice(0, 220) || input.title;
-  let finalContent = `${input.summary}\n\n[সম্পাদকীয় নোট: মূল সূত্র (${input.source}) থেকে সংগৃহীত প্রাথমিক তথ্য। প্রকাশের আগে নিজস্ব ভাষায় তথ্য যাচাই ও সম্পাদনা করুন।]`;
+  let finalContent = `${input.summary}\n\n[সম্পাদকীয় নোট: মূল সূত্র (${input.source}) থেকে সংগৃহীত প্রাথমিক তথ্য। প্রকাশের আগে নিজস্ব ভাষায় তথ্য যাচাই ও সম্পাদনা করুন।]`;
   let aiUsed = false;
+  let aiError: string | undefined;
 
   if (input.useAI) {
-    const rewritten = await rewriteNewsWithAI({
+    const aiResult = await rewriteNewsWithAI({
       title: input.title,
       summary: input.summary,
       category,
     });
-    if (rewritten) {
-      finalTitle = rewritten.title;
-      finalExcerpt = rewritten.excerpt;
-      finalContent = rewritten.content;
+    if (aiResult.data) {
+      finalTitle = aiResult.data.title;
+      finalExcerpt = aiResult.data.excerpt;
+      finalContent = aiResult.data.content;
       aiUsed = true;
+    } else {
+      aiError = aiResult.error;
     }
   }
 
@@ -313,7 +316,7 @@ export async function importRssDraftAction(input: {
   });
 
   revalidatePath("/admin");
-  return { success: true, aiUsed };
+  return { success: true, aiUsed, aiError };
 }
 
 export async function seedDemoDataAction() {
