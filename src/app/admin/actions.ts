@@ -46,11 +46,20 @@ function createSlug(title: string): string {
   return `${base || "news"}-${suffix}`;
 }
 
-function revalidateAll(categorySlug?: string) {
-  revalidatePath("/");
-  revalidatePath("/admin");
-  revalidatePath("/archive");
-  if (categorySlug) revalidatePath(`/category/${categorySlug}`);
+function safeRevalidate(categorySlug?: string, slug?: string) {
+  try {
+    revalidatePath("/");
+    revalidatePath("/admin");
+    revalidatePath("/archive");
+    if (categorySlug) {
+      revalidatePath(`/category/${encodeURIComponent(categorySlug)}`);
+    }
+    if (slug) {
+      revalidatePath(`/news/${encodeURIComponent(slug)}`);
+    }
+  } catch (err) {
+    console.error("Revalidate warning:", err);
+  }
 }
 
 export async function loginAction(formData: FormData) {
@@ -99,45 +108,50 @@ export async function createArticleAction(formData: FormData) {
   }
 
   const catObj = NAV_CATEGORIES.find((c) => c.slug === categorySlug);
-  const category = catObj?.name || "জাতীয়";
+  const category = catObj?.name || "জাতীয়";
 
-  if (isLead && status === "PUBLISHED") {
-    await prisma.article.updateMany({
-      where: { isLead: true },
-      data: { isLead: false },
+  try {
+    if (isLead && status === "PUBLISHED") {
+      await prisma.article.updateMany({
+        where: { isLead: true },
+        data: { isLead: false },
+      });
+    }
+
+    const created = await prisma.article.create({
+      data: {
+        title,
+        slug: createSlug(title),
+        excerpt,
+        content,
+        category,
+        categorySlug,
+        division,
+        reporter,
+        image,
+        type,
+        status,
+        videoUrl: toYouTubeEmbedUrl(rawVideoUrl),
+        videoDuration,
+        isLead,
+        isBreaking,
+      },
     });
+
+    if (sendPush && status === "PUBLISHED") {
+      await sendPushToAll({
+        title: `প্রতিদিনের চিত্র | ${category}`,
+        body: title,
+        url: `/news/${encodeURIComponent(created.slug)}`,
+      });
+    }
+
+    safeRevalidate(categorySlug, created.slug);
+    return { success: true };
+  } catch (err) {
+    console.error("Create article error:", err);
+    return { error: "সংবাদ সেভ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।" };
   }
-
-  const created = await prisma.article.create({
-    data: {
-      title,
-      slug: createSlug(title),
-      excerpt,
-      content,
-      category,
-      categorySlug,
-      division,
-      reporter,
-      image,
-      type,
-      status,
-      videoUrl: toYouTubeEmbedUrl(rawVideoUrl),
-      videoDuration,
-      isLead,
-      isBreaking,
-    },
-  });
-
-  if (sendPush && status === "PUBLISHED") {
-    await sendPushToAll({
-      title: `প্রতিদিনের চিত্র | ${category}`,
-      body: title,
-      url: `/news/${created.slug}`,
-    });
-  }
-
-  revalidateAll(categorySlug);
-  return { success: true };
 }
 
 export async function updateArticleAction(id: string, formData: FormData) {
@@ -166,85 +180,104 @@ export async function updateArticleAction(id: string, formData: FormData) {
   }
 
   const catObj = NAV_CATEGORIES.find((c) => c.slug === categorySlug);
-  const category = catObj?.name || "জাতীয়";
+  const category = catObj?.name || "জাতীয়";
 
-  if (isLead && status === "PUBLISHED") {
-    await prisma.article.updateMany({
-      where: { isLead: true, id: { not: id } },
-      data: { isLead: false },
+  try {
+    if (isLead && status === "PUBLISHED") {
+      await prisma.article.updateMany({
+        where: { isLead: true, id: { not: id } },
+        data: { isLead: false },
+      });
+    }
+
+    const updated = await prisma.article.update({
+      where: { id },
+      data: {
+        title,
+        excerpt,
+        content,
+        category,
+        categorySlug,
+        division,
+        reporter,
+        image,
+        type,
+        status,
+        videoUrl: toYouTubeEmbedUrl(rawVideoUrl),
+        videoDuration,
+        isLead,
+        isBreaking,
+      },
     });
+
+    if (sendPush && status === "PUBLISHED") {
+      await sendPushToAll({
+        title: `প্রতিদিনের চিত্র | ${category}`,
+        body: title,
+        url: `/news/${encodeURIComponent(updated.slug)}`,
+      });
+    }
+
+    safeRevalidate(categorySlug, updated.slug);
+    return { success: true };
+  } catch (err) {
+    console.error("Update article error:", err);
+    return { error: "সংবাদ আপডেট করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।" };
   }
-
-  const updated = await prisma.article.update({
-    where: { id },
-    data: {
-      title,
-      excerpt,
-      content,
-      category,
-      categorySlug,
-      division,
-      reporter,
-      image,
-      type,
-      status,
-      videoUrl: toYouTubeEmbedUrl(rawVideoUrl),
-      videoDuration,
-      isLead,
-      isBreaking,
-    },
-  });
-
-  if (sendPush && status === "PUBLISHED") {
-    await sendPushToAll({
-      title: `প্রতিদিনের চিত্র | ${category}`,
-      body: title,
-      url: `/news/${updated.slug}`,
-    });
-  }
-
-  revalidateAll(categorySlug);
-  revalidatePath(`/news/${updated.slug}`);
-  return { success: true };
 }
 
 export async function toggleStatusAction(id: string, currentStatus: string) {
   if (!(await isAdminAuthenticated())) return;
-  const nextStatus = currentStatus === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
-  const updated = await prisma.article.update({
-    where: { id },
-    data: { status: nextStatus },
-  });
-  revalidateAll(updated.categorySlug);
-  revalidatePath(`/news/${updated.slug}`);
+  try {
+    const nextStatus = currentStatus === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
+    const updated = await prisma.article.update({
+      where: { id },
+      data: { status: nextStatus },
+    });
+    safeRevalidate(updated.categorySlug, updated.slug);
+  } catch (err) {
+    console.error("Toggle status error:", err);
+  }
 }
 
 export async function toggleLeadAction(id: string) {
   if (!(await isAdminAuthenticated())) return;
-  await prisma.article.updateMany({
-    where: { isLead: true },
-    data: { isLead: false },
-  });
-  await prisma.article.update({
-    where: { id },
-    data: { isLead: true, status: "PUBLISHED" },
-  });
-  revalidateAll();
+  try {
+    await prisma.article.updateMany({
+      where: { isLead: true },
+      data: { isLead: false },
+    });
+    const updated = await prisma.article.update({
+      where: { id },
+      data: { isLead: true, status: "PUBLISHED" },
+    });
+    safeRevalidate(updated.categorySlug, updated.slug);
+  } catch (err) {
+    console.error("Toggle lead error:", err);
+  }
 }
 
 export async function toggleBreakingAction(id: string, current: boolean) {
   if (!(await isAdminAuthenticated())) return;
-  await prisma.article.update({
-    where: { id },
-    data: { isBreaking: !current },
-  });
-  revalidateAll();
+  try {
+    const updated = await prisma.article.update({
+      where: { id },
+      data: { isBreaking: !current },
+    });
+    safeRevalidate(updated.categorySlug, updated.slug);
+  } catch (err) {
+    console.error("Toggle breaking error:", err);
+  }
 }
 
 export async function deleteArticleAction(id: string) {
   if (!(await isAdminAuthenticated())) return;
-  await prisma.article.delete({ where: { id } });
-  revalidateAll();
+  try {
+    const deleted = await prisma.article.delete({ where: { id } });
+    safeRevalidate(deleted.categorySlug, deleted.slug);
+  } catch (err) {
+    console.error("Delete article error:", err);
+  }
 }
 
 export async function fetchRssAction(feedId: string): Promise<{
@@ -280,7 +313,6 @@ export async function importRssDraftAction(input: {
   const catObj = NAV_CATEGORIES.find((c) => c.slug === input.categorySlug);
   const category = catObj?.name || "জাতীয়";
 
-  // মূল নিউজ লিংক থেকে পূর্ণাঙ্গ টেক্সট আনার চেষ্টা করবে
   const fullText = input.link ? await fetchFullArticleText(input.link) : "";
 
   let finalTitle = input.title;
@@ -306,56 +338,67 @@ export async function importRssDraftAction(input: {
     }
   }
 
-  await prisma.article.create({
-    data: {
-      title: finalTitle,
-      slug: createSlug(finalTitle),
-      excerpt: finalExcerpt,
-      content: finalContent,
-      category,
-      categorySlug: input.categorySlug,
-      reporter: "অনলাইন ডেস্ক, প্রতিদিনের চিত্র",
-      image: DEFAULT_DRAFT_IMAGE,
-      type: "TEXT",
-      status: "DRAFT",
-      sourceUrl: input.link || null,
-      isLead: false,
-      isBreaking: false,
-    },
-  });
+  try {
+    await prisma.article.create({
+      data: {
+        title: finalTitle,
+        slug: createSlug(finalTitle),
+        excerpt: finalExcerpt,
+        content: finalContent,
+        category,
+        categorySlug: input.categorySlug,
+        reporter: "অনলাইন ডেস্ক, প্রতিদিনের চিত্র",
+        image: DEFAULT_DRAFT_IMAGE,
+        type: "TEXT",
+        status: "DRAFT",
+        sourceUrl: input.link || null,
+        isLead: false,
+        isBreaking: false,
+      },
+    });
 
-  revalidatePath("/admin");
-  return { success: true, aiUsed, aiError };
+    safeRevalidate();
+    return { success: true, aiUsed, aiError };
+  } catch (err) {
+    console.error("Import RSS draft error:", err);
+    return { error: "ড্রাফট সেভ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।" };
+  }
 }
 
 export async function seedDemoDataAction() {
   if (!(await isAdminAuthenticated())) return;
-  const count = await prisma.article.count();
-  if (count > 0) return;
+  try {
+    const count = await prisma.article.count();
+    if (count > 0) return;
 
-  const demos = getAllNews();
-  for (const item of demos) {
-    await prisma.article.create({
-      data: {
-        title: item.title,
-        slug: item.slug,
-        excerpt: item.excerpt || item.title,
-        content: (item.content || [item.excerpt]).join("\n\n"),
-        category: item.category,
-        categorySlug: item.categorySlug,
-        division: item.division || "ঢাকা",
-        reporter: item.reporter || "নিজস্ব প্রতিবেদক, প্রতিদিনের চিত্র",
-        image: item.image,
-        videoUrl: item.videoUrl || null,
-        type: item.type,
-        videoDuration: item.videoDuration || null,
-        status: "PUBLISHED",
-        isLead: Boolean(item.isLead),
-        isBreaking:
-          item.id === "lead-1" || item.id === "side-1" || item.id === "side-3",
-      },
-    });
+    const demos = getAllNews();
+    for (const item of demos) {
+      await prisma.article.create({
+        data: {
+          title: item.title,
+          slug: item.slug,
+          excerpt: item.excerpt || item.title,
+          content: (item.content || [item.excerpt]).join("\n\n"),
+          category: item.category,
+          categorySlug: item.categorySlug,
+          division: item.division || "ঢাকা",
+          reporter: item.reporter || "নিজস্ব প্রতিবেদক, প্রতিদিনের চিত্র",
+          image: item.image,
+          videoUrl: item.videoUrl || null,
+          type: item.type,
+          videoDuration: item.videoDuration || null,
+          status: "PUBLISHED",
+          isLead: Boolean(item.isLead),
+          isBreaking:
+            item.id === "lead-1" ||
+            item.id === "side-1" ||
+            item.id === "side-3",
+        },
+      });
+    }
+
+    safeRevalidate();
+  } catch (err) {
+    console.error("Seed demo data error:", err);
   }
-
-  revalidateAll();
 }
