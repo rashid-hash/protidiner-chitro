@@ -82,10 +82,8 @@ export async function fetchRssFeed(feedUrl: string): Promise<RssItem[]> {
   });
 
   if (!res.ok) {
-      const errText = await res.text();
-      console.error("Gemini API Error:", res.status, errText);
-      return null;
-    }
+    throw new Error("RSS ফিড লোড করা যায়নি।");
+  }
 
   const xml = await res.text();
   const itemMatches = xml.match(/<item>[\s\S]*?<\/item>/gi) || [];
@@ -142,7 +140,12 @@ export async function rewriteNewsWithAI(input: {
       }
     );
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const errText = await res.text();
+      console.error("Gemini API Error:", res.status, errText);
+      return null;
+    }
+
     const data = await res.json();
     const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!rawText) return null;
@@ -156,7 +159,8 @@ export async function rewriteNewsWithAI(input: {
       };
     }
     return null;
-  } catch {
+  } catch (err) {
+    console.error("Gemini Rewrite Exception:", err);
     return null;
   }
 }
