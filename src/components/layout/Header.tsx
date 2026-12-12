@@ -1,7 +1,8 @@
 "use client";
-import { useRouter } from "next/navigation";
+
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Home,
   Search,
@@ -18,10 +19,15 @@ interface HeaderProps {
 }
 
 export default function Header({ formattedDate }: HeaderProps) {
-const router = useRouter();
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+
+  // PWA অ্যাপ ইনস্টল ট্রিগার ফাংশন
+  const handlePwaInstall = () => {
+    window.dispatchEvent(new Event("trigger-pwa-install"));
+  };
 
   return (
     <>
@@ -45,7 +51,7 @@ const router = useRouter();
                   <span className="text-brand-red">চিত্র</span>
                 </div>
                 <p className="text-[11px] sm:text-xs font-medium text-slate-600 mt-1 tracking-wide">
-                  সংবাদ ও সমসাময়িক বাস্তবতা
+                  সংবাদ ও সমসাময়িক বাস্তবতা
                 </p>
               </Link>
             </div>
@@ -75,7 +81,7 @@ const router = useRouter();
                 <button
                   onClick={() => setSearchOpen((prev) => !prev)}
                   aria-label="খবর খুঁজুন"
-                  className="p-1.5 rounded-md text-slate-700 hover:bg-slate-100 border border-slate-200 transition-colors"
+                  className="p-1.5 rounded-md text-slate-700 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
                 >
                   {searchOpen ? (
                     <X className="w-4 h-4" />
@@ -133,9 +139,11 @@ const router = useRouter();
                   আর্কাইভ
                 </Link>
                 <span className="text-slate-300">|</span>
+                {/* বাটন ১: ডেস্কটপ মোবাইল অ্যাপ বাটন */}
                 <button
                   type="button"
                   id="pwa-install-btn"
+                  onClick={handlePwaInstall}
                   className="inline-flex items-center gap-1 text-brand-primary font-semibold hover:underline cursor-pointer"
                 >
                   <Smartphone className="w-3.5 h-3.5" />
@@ -151,9 +159,11 @@ const router = useRouter();
               <CalendarDays className="w-3.5 h-3.5 text-brand-primary" />
               {formattedDate}
             </span>
+            {/* বাটন ২: মোবাইল অ্যাপ ইনস্টল বাটন */}
             <button
               type="button"
-              className="md:hidden inline-flex items-center gap-1 text-brand-primary font-semibold"
+              onClick={handlePwaInstall}
+              className="md:hidden inline-flex items-center gap-1 text-brand-primary font-semibold cursor-pointer"
             >
               <Smartphone className="w-3.5 h-3.5" />
               অ্যাপ ইনস্টল
@@ -169,7 +179,7 @@ const router = useRouter();
                 e.preventDefault();
                 if (!searchQuery.trim()) return;
                 router.push(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
-setSearchOpen(false);
+                setSearchOpen(false);
               }}
               className="max-w-2xl mx-auto flex gap-2"
             >
@@ -177,7 +187,7 @@ setSearchOpen(false);
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="যেকোনো সংবাদ, বিষয় বা জেলার নাম লিখুন..."
+                placeholder="যেকোনো সংবাদ, বিষয় বা জেলার নাম লিখুন..."
                 className="flex-1 px-4 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
                 autoFocus
               />
@@ -221,7 +231,7 @@ setSearchOpen(false);
                     )}
                   </Link>
 
-                  {/* সারাদেশ বিভাগীয় ড্রপডাউন (ডেস্কটপ হোভার) */}
+                  {/* সারাদেশ বিভাগীয় ড্রপডাউন (ডেস্কটপ হোভার) */}
                   {cat.hasDropdown && (
                     <div className="hidden lg:group-hover:grid grid-cols-2 gap-1 absolute left-0 top-full w-64 bg-white text-slate-800 shadow-xl rounded-b-md border border-slate-200 p-2 z-50">
                       {DIVISIONS.map((div) => (
@@ -251,7 +261,7 @@ setSearchOpen(false);
         </div>
       </nav>
 
-      {/* ৩. মোবাইল ও 'অন্যান্য' স্লাইড-ওভার ড্রয়ার */}
+      {/* ৩. মোবাইল ও 'অন্যান্য' স্লাইড-ওভার ড্রয়ার */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex">
           <div
@@ -263,7 +273,7 @@ setSearchOpen(false);
               <div>
                 <div className="font-serif text-xl font-bold">প্রতিদিনের চিত্র</div>
                 <div className="text-[11px] text-sky-100">
-                  সংবাদ ও সমসাময়িক বাস্তবতা
+                  সংবাদ ও সমসাময়িক বাস্তবতা
                 </div>
               </div>
               <button

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Hind_Siliguri, Noto_Serif_Bengali } from "next/font/google";
+import PwaManager from "@/components/pwa/PwaManager";
 import "./globals.css";
 
 const hindSiliguri = Hind_Siliguri({
@@ -24,8 +25,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://protidinerchitro.site"),
   title: {
-    default: "প্রতিদিনের চিত্র | সংবাদ ও সমসাময়িক বাস্তবতা",
+    default: "প্রতিদিনের চিত্র | সংবাদ ও সমসাময়িক বাস্তবতা",
     template: "%s | প্রতিদিনের চিত্র",
   },
   description:
@@ -38,9 +40,19 @@ export const metadata: Metadata = {
     "Bangla News",
   ],
   authors: [{ name: "প্রতিদিনের চিত্র" }],
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "প্রতিদিনের চিত্র",
+  },
+  icons: {
+    icon: "/api/pwa-icon?size=192",
+    apple: "/api/pwa-icon?size=192",
+  },
   openGraph: {
     type: "website",
     locale: "bn_BD",
+    url: "https://protidinerchitro.site",
     siteName: "প্রতিদিনের চিত্র",
     title: "প্রতিদিনের চিত্র | সংবাদ ও সমসাময়িক বাস্তবতা",
     description: "সর্বশেষ সংবাদ ও সমসাময়িক বাস্তবতা সবার আগে।",
@@ -69,6 +81,7 @@ export default function RootLayout({
     >
       <body className="font-sans bg-[#f8fafc] text-slate-900 antialiased selection:bg-[#0c4a6e] selection:text-white">
         {children}
+        <PwaManager />
       </body>
     </html>
   );

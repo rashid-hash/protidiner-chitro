@@ -36,7 +36,7 @@ export default function Footer() {
           </h3>
           <p className="text-sm text-slate-400 leading-relaxed">
             সম্পাদক ও প্রকাশক: প্রতিদিনের চিত্র মিডিয়া লিমিটেড<br />
-            ইমেইল: news@protidinerchitro.com<br />
+            ইমেইল: news@protidinerchitro.site<br />
             মোবাইল অ্যাপ (PWA) হিসেবে ইনস্টল করে অফলাইনেও পড়ুন।
           </p>
         </div>

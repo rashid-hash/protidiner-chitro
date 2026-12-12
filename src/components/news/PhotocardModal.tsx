@@ -126,7 +126,7 @@ export default function PhotocardModal({
       ctx.fillRect(0, SIZE - 74, SIZE, 74);
       ctx.font = "600 24px 'Hind Siliguri', sans-serif";
       ctx.fillStyle = "#ffffff";
-      ctx.fillText("বিস্তারিত পড়ুন কমেন্টের লিংকে • protidinerchitro.com", 55, SIZE - 28);
+      ctx.fillText("বিস্তারিত পড়ুন কমেন্টের লিংকে • protidinerchitro.site", 55, SIZE - 28);
 
       setReady(true);
     };
