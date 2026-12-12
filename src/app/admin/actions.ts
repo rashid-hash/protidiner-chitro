@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { sendPushToAll } from "@/lib/webPush";
 import {
   clearAdminSession,
   createAdminSession,
   isAdminAuthenticated,
 } from "@/lib/auth";
 import { NAV_CATEGORIES, getAllNews } from "@/data/mockNews";
+import { sendPushToAll } from "@/lib/webPush";
 
 function toYouTubeEmbedUrl(url: string): string | null {
   const trimmed = url.trim();
@@ -70,18 +70,11 @@ export async function createArticleAction(formData: FormData) {
   const image = String(formData.get("image") || "").trim();
   const type = String(formData.get("type") || "TEXT");
   const rawVideoUrl = String(formData.get("videoUrl") || "");
-  const videoDuration = String(formData.get("videoDuration") || "").trim() || null;
+  const videoDuration =
+    String(formData.get("videoDuration") || "").trim() || null;
   const isLead = formData.get("isLead") === "on";
   const isBreaking = formData.get("isBreaking") === "on";
-  const created = await prisma.article.create
-  
-  if (sendPush) {
-    await sendPushToAll({
-      title: `প্রতিদিনের চিত্র | ${category}`,
-      body: title,
-      url: `/news/${created.slug}`,
-    });
-  }
+  const sendPush = formData.get("sendPush") === "on";
 
   if (!title || !excerpt || !content || !image) {
     return { error: "শিরোনাম, সংক্ষিপ্তসার, মূল খবর ও ছবি আবশ্যক।" };
@@ -97,7 +90,7 @@ export async function createArticleAction(formData: FormData) {
     });
   }
 
-  await prisma.article.create({
+  const created = await prisma.article.create({
     data: {
       title,
       slug: createSlug(title),
@@ -115,6 +108,14 @@ export async function createArticleAction(formData: FormData) {
       isBreaking,
     },
   });
+
+  if (sendPush) {
+    await sendPushToAll({
+      title: `প্রতিদিনের চিত্র | ${category}`,
+      body: title,
+      url: `/news/${created.slug}`,
+    });
+  }
 
   revalidatePath("/");
   revalidatePath("/admin");
@@ -175,7 +176,8 @@ export async function seedDemoDataAction() {
         type: item.type,
         videoDuration: item.videoDuration || null,
         isLead: Boolean(item.isLead),
-        isBreaking: item.id === "lead-1" || item.id === "side-1" || item.id === "side-3",
+        isBreaking:
+          item.id === "lead-1" || item.id === "side-1" || item.id === "side-3",
       },
     });
   }

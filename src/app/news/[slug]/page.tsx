@@ -55,7 +55,7 @@ export default async function NewsDetailPage({ params }: PageProps) {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <NewsJsonLd article="{article}"/>
+      <NewsJsonLd article={article} />
       <div className="print:hidden">
         <Header formattedDate={formattedDate} />
       </div>
