@@ -218,7 +218,8 @@ function cleanJsonString(raw: string): string {
 async function callGeminiModel(
   model: string,
   apiKey: string,
-  prompt: string
+  prompt: string,
+  timeoutMs: number
 ): Promise<AiRewriteResult> {
   try {
     const res = await fetch(
@@ -233,6 +234,7 @@ async function callGeminiModel(
           generationConfig: {
             responseMimeType: "application/json",
             temperature: 0.4,
+            maxOutputTokens: 1024,
             responseSchema: {
               type: "OBJECT",
               properties: {
@@ -248,7 +250,7 @@ async function callGeminiModel(
           },
         }),
         cache: "no-store",
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(timeoutMs),
       }
     );
 
@@ -259,7 +261,14 @@ async function callGeminiModel(
     }
 
     const data = await res.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    const parts: Array<{ text?: string; thought?: boolean }> =
+      data?.candidates?.[0]?.content?.parts || [];
+
+    // থিংকিং মডেল হলে মূল আউটপুট অংশটি (non-thought) আলাদাভাবে নেবে
+    const rawText =
+      parts.find((p) => !p.thought && typeof p.text === "string")?.text ||
+      parts[parts.length - 1]?.text;
+
     if (!rawText) {
       return { error: `${model}: খালি উত্তর এসেছে` };
     }
@@ -300,7 +309,7 @@ async function discoverAvailableFlashModel(
       `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(
         apiKey
       )}`,
-      { cache: "no-store", signal: AbortSignal.timeout(5000) }
+      { cache: "no-store", signal: AbortSignal.timeout(6000) }
     );
     if (!res.ok) return null;
 
@@ -310,17 +319,25 @@ async function discoverAvailableFlashModel(
       supportedGenerationMethods?: string[];
     }> = Array.isArray(data?.models) ? data.models : [];
 
-    const match = list.find(
-      (m) =>
-        m.name &&
-        m.name.toLowerCase().includes("flash") &&
-        !m.name.toLowerCase().includes("image") &&
-        !m.name.toLowerCase().includes("audio") &&
-        !m.name.toLowerCase().includes("tts") &&
-        !m.name.toLowerCase().includes("live") &&
+    const validModels = list.filter((m) => {
+      const name = (m.name || "").toLowerCase();
+      return (
+        name.includes("flash") &&
+        !name.includes("image") &&
+        !name.includes("audio") &&
+        !name.includes("tts") &&
+        !name.includes("live") &&
+        !name.includes("2.0") &&
+        !name.includes("2.5") &&
         Array.isArray(m.supportedGenerationMethods) &&
         m.supportedGenerationMethods.includes("generateContent")
-    );
+      );
+    });
+
+    // দ্রুত রেসপন্সের জন্য আগে flash-lite মডেলকে প্রাধান্য দেবে
+    const match =
+      validModels.find((m) => (m.name || "").toLowerCase().includes("lite")) ||
+      validModels[0];
 
     return match?.name ? match.name.replace(/^models\//, "") : null;
   } catch {
@@ -338,21 +355,24 @@ export async function rewriteNewsWithAI(input: {
     return { error: "সার্ভারে GEMINI_API_KEY পাওয়া যায়নি।" };
   }
 
-  const prompt = `তুমি বাংলাদেশের 'প্রতিদিনের চিত্র' নিউজ পোর্টালের একজন সিনিয়র সাব-এডিটর। নিচের সংবাদের সূত্র থেকে সম্পূর্ণ মৌলিক, নিরপেক্ষ ও প্রমিত বাংলায় একটি সংবাদ ড্রাফট তৈরি করো। কোনো কপি-পেস্ট করবে না এবং কোনো কাল্পনিক তথ্য বানাবে না। ৩ থেকে ৪টি প্যারাগ্রাফে বিস্তারিত সাজিয়ে লেখো।
+  const prompt = `তুমি বাংলাদেশের 'প্রতিদিনের চিত্র' নিউজ পোর্টালের একজন সাব-এডিটর। নিচের সূত্র থেকে মৌলিক, নিরপেক্ষ ও প্রমিত বাংলায় একটি সংক্ষিপ্ত সংবাদ ড্রাফট লেখো (কপি-পেস্ট বা কাল্পনিক তথ্য ছাড়া)। ৩টি ছোট প্যারাগ্রাফে সাজাও।
 
 ক্যাটাগরি: ${input.category}
-মূল শিরোনাম: ${input.title}
-সংক্ষিপ্ত তথ্য: ${input.summary}`;
+শিরোনাম: ${input.title}
+তথ্য: ${input.summary}`;
 
   const preferred = process.env.GEMINI_MODEL?.trim();
   const candidates = Array.from(
-    new Set([preferred, "gemini-3.8-flash", "gemini-2.5-flash"].filter(Boolean))
+    new Set(
+      [preferred, "gemini-3.5-flash-lite", "gemini-3.8-flash"].filter(Boolean)
+    )
   ) as string[];
 
   const errors: string[] = [];
 
   for (const model of candidates) {
-    const result = await callGeminiModel(model, apiKey, prompt);
+    const timeoutMs = model.includes("lite") ? 20000 : 28000;
+    const result = await callGeminiModel(model, apiKey, prompt, timeoutMs);
     if (result.data) return result;
     if (result.error) {
       errors.push(result.error);
@@ -362,10 +382,9 @@ export async function rewriteNewsWithAI(input: {
     }
   }
 
-  // সব হার্ডকোডেড মডেল ব্যর্থ হলে API থেকে সচল Flash মডেল খুঁজে চেষ্টা করবে
   const discovered = await discoverAvailableFlashModel(apiKey);
   if (discovered && !candidates.includes(discovered)) {
-    const retry = await callGeminiModel(discovered, apiKey, prompt);
+    const retry = await callGeminiModel(discovered, apiKey, prompt, 25000);
     if (retry.data) return retry;
     if (retry.error) errors.push(retry.error);
   }

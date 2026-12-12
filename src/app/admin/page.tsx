@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import AdminDashboardClient from "@/components/admin/AdminDashboardClient";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export default async function AdminPage() {
   if (!(await isAdminAuthenticated())) {
