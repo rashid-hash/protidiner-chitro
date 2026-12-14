@@ -19,9 +19,9 @@ model Article {
   reporter      String   @default("নিজস্ব প্রতিবেদক, প্রতিদিনের চিত্র")
   image         String
   videoUrl      String?
-  type          String   @default("TEXT") // TEXT | VIDEO | PHOTO
+  type          String   @default("TEXT")
   videoDuration String?
-  status        String   @default("PUBLISHED") // PUBLISHED | DRAFT
+  status        String   @default("PUBLISHED")
   sourceUrl     String?
   isLead        Boolean  @default(false)
   isBreaking    Boolean  @default(false)
@@ -31,6 +31,7 @@ model Article {
 
   @@index([categorySlug])
   @@index([status])
+  @@index([sourceUrl])
   @@index([createdAt])
 }
 
@@ -40,4 +41,30 @@ model PushSubscription {
   p256dh    String
   auth      String
   createdAt DateTime @default(now())
+}
+
+model AutomationSource {
+  id           String    @id @default(cuid())
+  name         String
+  feedUrl      String    @unique
+  categorySlug String    @default("national")
+  autoPublish  Boolean   @default(true)
+  useAI        Boolean   @default(true)
+  maxPerRun    Int       @default(2)
+  isActive     Boolean   @default(true)
+  lastRunAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model AutomationLog {
+  id           String   @id @default(cuid())
+  sourceName   String
+  status       String   // SUCCESS | PARTIAL | ERROR
+  createdCount Int      @default(0)
+  skippedCount Int      @default(0)
+  message      String?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
 }
