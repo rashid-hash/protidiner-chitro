@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { NAV_CATEGORIES } from "@/data/mockNews";
 import { fetchRssFeed, rewriteNewsWithAI } from "@/lib/rssFetcher";
+import { autoPostArticleToFacebook } from "@/lib/facebookPublisher";
 
 const FALLBACK_NEWS_IMAGE =
   "https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1200&q=80";
@@ -231,7 +232,7 @@ export async function runAutomationPipeline(options?: {
           draftFallbackCount++;
         }
 
-        await prisma.article.create({
+        const created = await prisma.article.create({
           data: {
             title: finalTitle,
             slug: createSlug(finalTitle),
@@ -248,6 +249,10 @@ export async function runAutomationPipeline(options?: {
             isBreaking: false,
           },
         });
+        
+        if (shouldPublish) {
+  await autoPostArticleToFacebook(created, "AUTO");
+}
 
         createdCount++;
       }

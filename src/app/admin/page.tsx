@@ -3,6 +3,7 @@ import { isAdminAuthenticated } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import AdminDashboardClient from "@/components/admin/AdminDashboardClient";
 import AutomationPanel from "@/components/admin/AutomationPanel";
+import FacebookPanel from "@/components/admin/FacebookPanel";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -12,7 +13,7 @@ export default async function AdminPage() {
     redirect("/admin/login");
   }
 
-  const [rows, sourceRows, logRows] = await Promise.all([
+  const [rows, sourceRows, logRows, fbConfig, fbLogRows] = await Promise.all([
     prisma.article.findMany({
       orderBy: { createdAt: "desc" },
     }),
@@ -20,6 +21,13 @@ export default async function AdminPage() {
       orderBy: { createdAt: "desc" },
     }),
     prisma.automationLog.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    }),
+    prisma.facebookConfig.findUnique({
+      where: { id: "default" },
+    }),
+    prisma.facebookPostLog.findMany({
       orderBy: { createdAt: "desc" },
       take: 10,
     }),
@@ -69,6 +77,28 @@ export default async function AdminPage() {
     createdAt: l.createdAt.toISOString(),
   }));
 
+  const facebookView = {
+    pageName: fbConfig?.pageName || "",
+    pageId: fbConfig?.pageId || "",
+    hasToken: Boolean(fbConfig?.accessToken),
+    postMode: fbConfig?.postMode || "PHOTO_COMMENT",
+    autoPostManual: fbConfig?.autoPostManual ?? true,
+    autoPostCron: fbConfig?.autoPostCron ?? true,
+    isActive: fbConfig?.isActive ?? false,
+    lastPostedAt: fbConfig?.lastPostedAt
+      ? fbConfig.lastPostedAt.toISOString()
+      : null,
+  };
+
+  const facebookLogs = fbLogRows.map((l) => ({
+    id: l.id,
+    articleTitle: l.articleTitle,
+    status: l.status,
+    fbPostId: l.fbPostId,
+    message: l.message,
+    createdAt: l.createdAt.toISOString(),
+  }));
+
   const hasAiKey = Boolean(process.env.GEMINI_API_KEY);
   const hasCronSecret = Boolean(process.env.CRON_SECRET);
 
@@ -80,6 +110,7 @@ export default async function AdminPage() {
         logs={logs}
         hasCronSecret={hasCronSecret}
       />
+      <FacebookPanel config={facebookView} logs={facebookLogs} />
     </div>
   );
 }

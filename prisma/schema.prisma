@@ -23,6 +23,7 @@ model Article {
   videoDuration String?
   status        String   @default("PUBLISHED")
   sourceUrl     String?
+  fbPostId      String?
   isLead        Boolean  @default(false)
   isBreaking    Boolean  @default(false)
   views         Int      @default(0)
@@ -60,9 +61,34 @@ model AutomationSource {
 model AutomationLog {
   id           String   @id @default(cuid())
   sourceName   String
-  status       String   // SUCCESS | PARTIAL | ERROR
+  status       String
   createdCount Int      @default(0)
   skippedCount Int      @default(0)
+  message      String?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model FacebookConfig {
+  id             String    @id @default("default")
+  pageName       String    @default("")
+  pageId         String    @default("")
+  accessToken    String    @default("")
+  postMode       String    @default("PHOTO_COMMENT") // PHOTO_COMMENT | LINK_FEED
+  autoPostManual Boolean   @default(true)
+  autoPostCron   Boolean   @default(true)
+  isActive       Boolean   @default(false)
+  lastPostedAt   DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model FacebookPostLog {
+  id           String   @id @default(cuid())
+  articleTitle String
+  status       String   // SUCCESS | ERROR
+  fbPostId     String?
   message      String?
   createdAt    DateTime @default(now())
 

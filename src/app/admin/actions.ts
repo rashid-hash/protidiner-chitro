@@ -17,6 +17,7 @@ import {
   fetchRssFeed,
   rewriteNewsWithAI,
 } from "@/lib/rssFetcher";
+import { autoPostArticleToFacebook } from "@/lib/facebookPublisher";
 
 const DEFAULT_DRAFT_IMAGE =
   "https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1200&q=80";
@@ -138,6 +139,10 @@ export async function createArticleAction(formData: FormData) {
       },
     });
 
+    if (status === "PUBLISHED") {
+  await autoPostArticleToFacebook(created, "MANUAL");
+}
+
     if (sendPush && status === "PUBLISHED") {
       await sendPushToAll({
         title: `প্রতিদিনের চিত্র | ${category}`,
@@ -210,6 +215,10 @@ export async function updateArticleAction(id: string, formData: FormData) {
       },
     });
 
+    if (status === "PUBLISHED" && !updated.fbPostId) {
+  await autoPostArticleToFacebook(updated, "MANUAL");
+}
+
     if (sendPush && status === "PUBLISHED") {
       await sendPushToAll({
         title: `প্রতিদিনের চিত্র | ${category}`,
@@ -234,6 +243,10 @@ export async function toggleStatusAction(id: string, currentStatus: string) {
       where: { id },
       data: { status: nextStatus },
     });
+    
+    if (nextStatus === "PUBLISHED" && !updated.fbPostId) {
+  await autoPostArticleToFacebook(updated, "MANUAL");
+}
     safeRevalidate(updated.categorySlug, updated.slug);
   } catch (err) {
     console.error("Toggle status error:", err);
