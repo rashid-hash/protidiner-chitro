@@ -16,7 +16,13 @@ export interface PublishableArticle {
 interface GraphResult {
   ok: boolean;
   postId?: string;
+  commentOk?: boolean;
+  commentError?: string;
   error?: string;
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function postToGraph(
@@ -89,24 +95,55 @@ async function postPhotoWithFirstComment(
     access_token: accessToken,
   });
 
-  // কোনো কারণে বাইরের ছবির হোস্ট Meta-কে ব্লক করলে অটোমেটিক লিংক পোস্টে ফলব্যাক করবে
+  // বাইরের ছবির হোস্ট Meta-কে ব্লক করলে অটোমেটিক লিংক পোস্টে ফলব্যাক করবে
   if (!photoRes.ok) {
     const fallback = await postLinkFeed(pageId, accessToken, caption, articleUrl);
     if (fallback.ok) return fallback;
     return { ok: false, error: photoRes.error || fallback.error };
   }
 
-  const targetPostId = String(photoRes.data?.post_id || photoRes.data?.id || "");
+  const postId = String(photoRes.data?.post_id || "");
+  const photoId = String(photoRes.data?.id || "");
+  const targetPostId = postId || photoId;
 
-  // ২. প্রথম কমেন্টে বিস্তারিত খবরের লিংক যুক্ত করা
+  // ২. ফেসবুকে পোস্ট ইনডেক্স হওয়ার জন্য ১.৫ সেকেন্ড অপেক্ষা করে প্রথম কমেন্টে লিংক যুক্ত করা
+  let commentOk = false;
+  let commentError: string | undefined;
+  const commentMessage = `বিস্তারিত পড়ুন 👉 ${articleUrl}`;
+
   if (targetPostId) {
-    await postToGraph(`/${encodeURIComponent(targetPostId)}/comments`, {
-      message: `বিস্তারিত পড়ুন 👉 ${articleUrl}`,
-      access_token: accessToken,
-    });
+    await sleep(1500);
+
+    const commentRes = await postToGraph(
+      `/${encodeURIComponent(targetPostId)}/comments`,
+      {
+        message: commentMessage,
+        access_token: accessToken,
+      }
+    );
+
+    if (commentRes.ok) {
+      commentOk = true;
+    } else if (photoId && photoId !== targetPostId) {
+      // post_id-তে ব্যর্থ হলে photoId-তে রিট্রাই করবে
+      const retryRes = await postToGraph(
+        `/${encodeURIComponent(photoId)}/comments`,
+        {
+          message: commentMessage,
+          access_token: accessToken,
+        }
+      );
+      if (retryRes.ok) {
+        commentOk = true;
+      } else {
+        commentError = retryRes.error || commentRes.error;
+      }
+    } else {
+      commentError = commentRes.error;
+    }
   }
 
-  return { ok: true, postId: targetPostId };
+  return { ok: true, postId: targetPostId, commentOk, commentError };
 }
 
 export async function verifyFacebookCredentials(
@@ -150,7 +187,6 @@ export async function autoPostArticleToFacebook(
   trigger: "MANUAL" | "AUTO"
 ): Promise<{ posted: boolean; skipped?: boolean; error?: string }> {
   try {
-    // আগে থেকেই পোস্ট করা থাকলে ডুপ্লিকেট পোস্ট করবে না
     if (article.fbPostId) {
       return { posted: false, skipped: true };
     }
@@ -199,6 +235,13 @@ export async function autoPostArticleToFacebook(
         );
 
     if (result.ok) {
+      let logMessage = "লিংক প্রিভিউসহ ফেসবুকে পোস্ট হয়েছে।";
+      if (usePhotoMode) {
+        logMessage = result.commentOk
+          ? "ছবি ও প্রথম কমেন্টে লিংকসহ পোস্ট হয়েছে।"
+          : `ছবি পোস্ট হয়েছে, তবে প্রথম কমেন্ট ব্যর্থ (${result.commentError || "পারমিশন চেক করুন"})।`;
+      }
+
       await Promise.all([
         prisma.article.update({
           where: { id: article.id },
@@ -213,10 +256,7 @@ export async function autoPostArticleToFacebook(
             articleTitle: article.title,
             status: "SUCCESS",
             fbPostId: result.postId || null,
-            message:
-              config.postMode === "PHOTO_COMMENT"
-                ? "ছবি ও প্রথম কমেন্টে লিংকসহ পোস্ট হয়েছে।"
-                : "লিংক প্রিভিউসহ ফেসবুকে পোস্ট হয়েছে।",
+            message: logMessage,
           },
         }),
       ]);
