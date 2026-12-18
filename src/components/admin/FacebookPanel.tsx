@@ -11,11 +11,14 @@ import {
   ExternalLink,
   Clock,
   ShieldCheck,
+  Image as ImageIcon,
+  Eye,
 } from "lucide-react";
 import {
   saveFacebookConfigAction,
   testFacebookConnectionAction,
   toggleFacebookActiveAction,
+  toggleFacebookPhotocardAction,
 } from "@/app/admin/facebookActions";
 
 export interface FacebookConfigView {
@@ -23,6 +26,7 @@ export interface FacebookConfigView {
   pageId: string;
   hasToken: boolean;
   postMode: string;
+  usePhotocard: boolean;
   autoPostManual: boolean;
   autoPostCron: boolean;
   isActive: boolean;
@@ -114,14 +118,42 @@ export default function FacebookPanel({
               ফেসবুক পেজ অটো-পোস্ট সিস্টেম (Meta Graph API)
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              খবর পাবলিশ হওয়ার সাথে সাথেই স্বয়ংক্রিয়ভাবে আপনার ফেসবুক পেজে ছবি ও
-              প্রথম কমেন্টে লিংকসহ পোস্ট হবে।
+              খবর পাবলিশ হওয়ার সাথে সাথেই স্বয়ংক্রিয়ভাবে আপনার ফেসবুক পেজে
+              ফটোকার্ড বা ছবি ও প্রথম কমেন্টে লিংকসহ পোস্ট হবে।
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="/api/photocard/preview"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-xs font-bold"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              ফটোকার্ড প্রিভিউ
+            </a>
+
             {config.hasToken && (
               <>
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() =>
+                    startTransition(() =>
+                      toggleFacebookPhotocardAction(config.usePhotocard)
+                    )
+                  }
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                    config.usePhotocard
+                      ? "bg-red-600 text-white border-red-600"
+                      : "bg-slate-100 text-slate-700 border-slate-300"
+                  }`}
+                >
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  {config.usePhotocard ? "ফটোকার্ড চালু" : "ফটোকার্ড বন্ধ"}
+                </button>
+
                 <button
                   type="button"
                   disabled={isPending}
@@ -237,7 +269,7 @@ export default function FacebookPanel({
               className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
             >
               <option value="PHOTO_COMMENT">
-                ছবি + ১ম কমেন্টে লিংক (সেরা রিচ)
+                ছবি/ফটোকার্ড + ১ম কমেন্টে লিংক (সেরা রিচ)
               </option>
               <option value="LINK_FEED">সরাসরি লিংক পোস্ট</option>
             </select>
@@ -253,6 +285,16 @@ export default function FacebookPanel({
                   className="w-4 h-4 accent-[#1877F2]"
                 />
                 অটো-পোস্ট সক্রিয় রাখুন
+              </label>
+
+              <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-red-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  name="usePhotocard"
+                  defaultChecked={config.usePhotocard}
+                  className="w-4 h-4 accent-red-600"
+                />
+                অটো ব্র্যান্ডেড ফটোকার্ড পোস্ট করুন
               </label>
 
               <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer">

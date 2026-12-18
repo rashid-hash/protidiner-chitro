@@ -76,6 +76,7 @@ model FacebookConfig {
   pageId         String    @default("")
   accessToken    String    @default("")
   postMode       String    @default("PHOTO_COMMENT") // PHOTO_COMMENT | LINK_FEED
+  usePhotocard   Boolean   @default(false)
   autoPostManual Boolean   @default(true)
   autoPostCron   Boolean   @default(true)
   isActive       Boolean   @default(false)

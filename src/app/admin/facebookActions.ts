@@ -13,6 +13,7 @@ export async function saveFacebookConfigAction(formData: FormData) {
   const pageId = String(formData.get("pageId") || "").trim();
   const newToken = String(formData.get("accessToken") || "").trim();
   const postMode = String(formData.get("postMode") || "PHOTO_COMMENT");
+  const usePhotocard = formData.get("usePhotocard") === "on";
   const autoPostManual = formData.get("autoPostManual") === "on";
   const autoPostCron = formData.get("autoPostCron") === "on";
   const isActive = formData.get("isActive") === "on";
@@ -45,6 +46,7 @@ export async function saveFacebookConfigAction(formData: FormData) {
       pageId,
       accessToken: finalToken,
       postMode,
+      usePhotocard,
       autoPostManual,
       autoPostCron,
       isActive,
@@ -55,6 +57,7 @@ export async function saveFacebookConfigAction(formData: FormData) {
       pageId,
       accessToken: finalToken,
       postMode,
+      usePhotocard,
       autoPostManual,
       autoPostCron,
       isActive,
@@ -109,6 +112,15 @@ export async function toggleFacebookActiveAction(current: boolean) {
   await prisma.facebookConfig.update({
     where: { id: "default" },
     data: { isActive: !current },
+  });
+  revalidatePath("/admin");
+}
+
+export async function toggleFacebookPhotocardAction(current: boolean) {
+  if (!(await isAdminAuthenticated())) return;
+  await prisma.facebookConfig.update({
+    where: { id: "default" },
+    data: { usePhotocard: !current },
   });
   revalidatePath("/admin");
 }

@@ -82,6 +82,7 @@ export default async function AdminPage() {
     pageId: fbConfig?.pageId || "",
     hasToken: Boolean(fbConfig?.accessToken),
     postMode: fbConfig?.postMode || "PHOTO_COMMENT",
+    usePhotocard: fbConfig?.usePhotocard ?? false,
     autoPostManual: fbConfig?.autoPostManual ?? true,
     autoPostCron: fbConfig?.autoPostCron ?? true,
     isActive: fbConfig?.isActive ?? false,

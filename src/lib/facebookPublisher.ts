@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { generatePhotocardBuffer } from "@/lib/photocardGenerator";
 
 const GRAPH_BASE = "https://graph.facebook.com";
 const SITE_URL = "https://protidinerchitro.site";
@@ -16,6 +17,7 @@ export interface PublishableArticle {
 interface GraphResult {
   ok: boolean;
   postId?: string;
+  usedPhotocard?: boolean;
   commentOk?: boolean;
   commentError?: string;
   error?: string;
@@ -63,6 +65,57 @@ async function postToGraph(
   }
 }
 
+async function uploadPhotoBufferToGraph(
+  pageId: string,
+  accessToken: string,
+  caption: string,
+  buffer: Buffer
+): Promise<{ ok: boolean; data?: Record<string, unknown>; error?: string }> {
+  try {
+    const form = new FormData();
+    form.append(
+      "source",
+      new Blob([new Uint8Array(buffer)], { type: "image/jpeg" }),
+      "photocard.jpg"
+    );
+    form.append("caption", caption);
+    form.append("published", "true");
+    form.append("access_token", accessToken);
+
+    const res = await fetch(
+      `${GRAPH_BASE}/${encodeURIComponent(pageId)}/photos`,
+      {
+        method: "POST",
+        body: form,
+        cache: "no-store",
+        signal: AbortSignal.timeout(18000),
+      }
+    );
+
+    const json = (await res.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+
+    if (!res.ok) {
+      const fbErr = json?.error as { message?: string; code?: number } | undefined;
+      return {
+        ok: false,
+        error: fbErr?.message
+          ? `FB Error (${fbErr.code ?? res.status}): ${fbErr.message}`
+          : `HTTP ${res.status}`,
+      };
+    }
+
+    return { ok: true, data: json || {} };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "ফটোকার্ড আপলোড নেটওয়ার্ক এরর",
+    };
+  }
+}
+
 async function postLinkFeed(
   pageId: string,
   accessToken: string,
@@ -80,24 +133,59 @@ async function postLinkFeed(
   return { ok: true, postId };
 }
 
-async function postPhotoWithFirstComment(
-  pageId: string,
-  accessToken: string,
-  caption: string,
-  imageUrl: string,
-  articleUrl: string
-): Promise<GraphResult> {
-  // ১. মূল ছবি ও ক্যাপশন পোস্ট
-  const photoRes = await postToGraph(`/${encodeURIComponent(pageId)}/photos`, {
-    url: imageUrl,
-    caption,
-    published: "true",
-    access_token: accessToken,
-  });
+async function postPhotoWithFirstComment(opts: {
+  pageId: string;
+  accessToken: string;
+  caption: string;
+  imageUrl: string;
+  articleUrl: string;
+  usePhotocard: boolean;
+  title: string;
+  category: string;
+}): Promise<GraphResult> {
+  let photoRes: { ok: boolean; data?: Record<string, unknown>; error?: string } =
+    { ok: false };
+  let usedPhotocard = false;
 
-  // বাইরের ছবির হোস্ট Meta-কে ব্লক করলে অটোমেটিক লিংক পোস্টে ফলব্যাক করবে
+  // ১. ফটোকার্ড অন থাকলে আগে ফটোকার্ড বানিয়ে সরাসরি আপলোড করবে
+  if (opts.usePhotocard) {
+    try {
+      const cardBuffer = await generatePhotocardBuffer({
+        title: opts.title,
+        category: opts.category,
+        image: opts.imageUrl,
+        date: new Date(),
+      });
+      photoRes = await uploadPhotoBufferToGraph(
+        opts.pageId,
+        opts.accessToken,
+        opts.caption,
+        cardBuffer
+      );
+      if (photoRes.ok) usedPhotocard = true;
+    } catch (err) {
+      console.error("Photocard generation fallback:", err);
+    }
+  }
+
+  // ২. ফটোকার্ড অফ থাকলে বা ব্যর্থ হলে সাধারণ ছবি পোস্ট করবে
+  if (!photoRes.ok && opts.imageUrl.startsWith("https://")) {
+    photoRes = await postToGraph(`/${encodeURIComponent(opts.pageId)}/photos`, {
+      url: opts.imageUrl,
+      caption: opts.caption,
+      published: "true",
+      access_token: opts.accessToken,
+    });
+  }
+
+  // ৩. তাও ব্যর্থ হলে লিংক পোস্টে ফলব্যাক করবে
   if (!photoRes.ok) {
-    const fallback = await postLinkFeed(pageId, accessToken, caption, articleUrl);
+    const fallback = await postLinkFeed(
+      opts.pageId,
+      opts.accessToken,
+      opts.caption,
+      opts.articleUrl
+    );
     if (fallback.ok) return fallback;
     return { ok: false, error: photoRes.error || fallback.error };
   }
@@ -106,10 +194,10 @@ async function postPhotoWithFirstComment(
   const photoId = String(photoRes.data?.id || "");
   const targetPostId = postId || photoId;
 
-  // ২. ফেসবুকে পোস্ট ইনডেক্স হওয়ার জন্য ১.৫ সেকেন্ড অপেক্ষা করে প্রথম কমেন্টে লিংক যুক্ত করা
+  // ৪. ১.৫ সেকেন্ড অপেক্ষা করে প্রথম কমেন্টে বিস্তারিত খবরের লিংক বসানো
   let commentOk = false;
   let commentError: string | undefined;
-  const commentMessage = `বিস্তারিত পড়ুন 👉 ${articleUrl}`;
+  const commentMessage = `বিস্তারিত পড়ুন 👉 ${opts.articleUrl}`;
 
   if (targetPostId) {
     await sleep(1500);
@@ -118,19 +206,18 @@ async function postPhotoWithFirstComment(
       `/${encodeURIComponent(targetPostId)}/comments`,
       {
         message: commentMessage,
-        access_token: accessToken,
+        access_token: opts.accessToken,
       }
     );
 
     if (commentRes.ok) {
       commentOk = true;
     } else if (photoId && photoId !== targetPostId) {
-      // post_id-তে ব্যর্থ হলে photoId-তে রিট্রাই করবে
       const retryRes = await postToGraph(
         `/${encodeURIComponent(photoId)}/comments`,
         {
           message: commentMessage,
-          access_token: accessToken,
+          access_token: opts.accessToken,
         }
       );
       if (retryRes.ok) {
@@ -143,7 +230,13 @@ async function postPhotoWithFirstComment(
     }
   }
 
-  return { ok: true, postId: targetPostId, commentOk, commentError };
+  return {
+    ok: true,
+    postId: targetPostId,
+    usedPhotocard,
+    commentOk,
+    commentError,
+  };
 }
 
 export async function verifyFacebookCredentials(
@@ -217,16 +310,20 @@ export async function autoPostArticleToFacebook(
 
     const usePhotoMode =
       config.postMode === "PHOTO_COMMENT" &&
-      Boolean(article.image && article.image.startsWith("https://"));
+      (config.usePhotocard ||
+        Boolean(article.image && article.image.startsWith("https://")));
 
     const result = usePhotoMode
-      ? await postPhotoWithFirstComment(
-          config.pageId.trim(),
-          config.accessToken.trim(),
+      ? await postPhotoWithFirstComment({
+          pageId: config.pageId.trim(),
+          accessToken: config.accessToken.trim(),
           caption,
-          article.image.trim(),
-          articleUrl
-        )
+          imageUrl: (article.image || "").trim(),
+          articleUrl,
+          usePhotocard: config.usePhotocard,
+          title: article.title,
+          category: article.category,
+        })
       : await postLinkFeed(
           config.pageId.trim(),
           config.accessToken.trim(),
@@ -237,9 +334,10 @@ export async function autoPostArticleToFacebook(
     if (result.ok) {
       let logMessage = "লিংক প্রিভিউসহ ফেসবুকে পোস্ট হয়েছে।";
       if (usePhotoMode) {
+        const label = result.usedPhotocard ? "ফটোকার্ড" : "ছবি";
         logMessage = result.commentOk
-          ? "ছবি ও প্রথম কমেন্টে লিংকসহ পোস্ট হয়েছে।"
-          : `ছবি পোস্ট হয়েছে, তবে প্রথম কমেন্ট ব্যর্থ (${result.commentError || "পারমিশন চেক করুন"})।`;
+          ? `${label} ও প্রথম কমেন্টে লিংকসহ পোস্ট হয়েছে।`
+          : `${label} পোস্ট হয়েছে, তবে প্রথম কমেন্ট ব্যর্থ (${result.commentError || "পারমিশন চেক করুন"})।`;
       }
 
       await Promise.all([
@@ -272,7 +370,8 @@ export async function autoPostArticleToFacebook(
     });
     return { posted: false, error: result.error };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Facebook পোস্ট ব্যর্থ হয়েছে";
+    const msg =
+      err instanceof Error ? err.message : "Facebook পোস্ট ব্যর্থ হয়েছে";
     console.error("Facebook auto-post error:", msg);
     await prisma.facebookPostLog
       .create({
