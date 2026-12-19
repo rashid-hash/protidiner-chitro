@@ -47,8 +47,11 @@ export const metadata: Metadata = {
     title: "প্রতিদিনের চিত্র",
   },
   icons: {
-    icon: "/api/pwa-icon?size=192",
-    apple: "/api/pwa-icon?size=192",
+    icon: [
+      { url: "/favicon.png", sizes: "192x192", type: "image/png" },
+    ],
+    shortcut: "/favicon.png",
+    apple: "/favicon.png",
   },
   openGraph: {
     type: "website",
@@ -84,6 +87,18 @@ export default function RootLayout({
         {children}
         <PwaManager />
         <PushSubscribeButton/>
+        <script
+  type="application/ld+json"
+  dangerouslySetInnerHTML={{
+    __html: JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "প্রতিদিনের চিত্র",
+      alternateName: "Protidiner Chitro",
+      url: "https://www.protidinerchitro.site/",
+    }),
+  }}
+/>
       </body>
     </html>
   );
