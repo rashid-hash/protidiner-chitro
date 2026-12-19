@@ -15,8 +15,8 @@ const nextConfig: NextConfig = {
     ],
   },
   outputFileTracingIncludes: {
-    "/admin": ["./fonts/**/*"],
-    "/api/**/*": ["./fonts/**/*"],
+    "/admin": ["./fonts/**/*", "./public/*.png", "./public/icons/*.png"],
+    "/api/**/*": ["./fonts/**/*", "./public/*.png", "./public/icons/*.png"],
   },
 };
 

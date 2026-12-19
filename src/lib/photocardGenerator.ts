@@ -4,9 +4,9 @@ import path from "path";
 
 const CARD_SIZE = 1080;
 const PHOTO_X = 44;
-const PHOTO_Y = 114;
+const PHOTO_Y = 108;
 const PHOTO_W = 992;
-const PHOTO_H = 560;
+const PHOTO_H = 552;
 
 let fontReady = false;
 
@@ -30,6 +30,44 @@ function formatBengaliDate(date: Date): string {
   } catch {
     return date.toISOString().slice(0, 10);
   }
+}
+
+function buildHighlightedHeadlineMarkup(title: string): string {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 2) {
+    return `<span foreground="#FACC15">${escapeXml(title.trim())}</span>`;
+  }
+
+  let splitIndex = words.length >= 6 ? 3 : 2;
+  for (let i = 0; i < Math.min(3, words.length - 1); i++) {
+    if (/[:!।|—–-]$/.test(words[i])) {
+      splitIndex = i + 1;
+      break;
+    }
+  }
+
+  const highlighted = words.slice(0, splitIndex).join(" ");
+  const rest = words.slice(splitIndex).join(" ");
+
+  return `<span foreground="#FACC15">${escapeXml(
+    highlighted
+  )}</span> <span foreground="#FFFFFF">${escapeXml(rest)}</span>`;
+}
+
+function resolveLogoPath(): string | null {
+  const candidates = [
+    path.join(process.cwd(), "public", "logo.png"),
+    path.join(process.cwd(), "public", "images", "logo.png"),
+    path.join(process.cwd(), "public", "icon-192x192.png"),
+    path.join(process.cwd(), "public", "icon-512x512.png"),
+    path.join(process.cwd(), "public", "icons", "icon-192x192.png"),
+    path.join(process.cwd(), "public", "icons", "icon-512x512.png"),
+  ];
+
+  for (const filePath of candidates) {
+    if (fs.existsSync(filePath)) return filePath;
+  }
+  return null;
 }
 
 function setupFontConfig(): string {
@@ -87,7 +125,6 @@ export async function generatePhotocardBuffer(input: {
   image: string;
   date?: Date;
 }): Promise<Buffer> {
-  // sharp ইমপোর্ট করার আগেই FONTCONFIG_FILE সেট করা জরুরি
   const fontFile = setupFontConfig();
   const hasFontFile = fs.existsSync(fontFile);
   const { default: sharp } = await import("sharp");
@@ -98,15 +135,22 @@ export async function generatePhotocardBuffer(input: {
 
   const renderPangoText = async (opts: {
     text: string;
-    color: string;
+    color?: string;
+    isMarkup?: boolean;
     dpi: number;
     maxWidth: number;
     maxHeight?: number;
     align?: "left" | "centre" | "right";
   }) => {
+    const markup = opts.isMarkup
+      ? opts.text
+      : `<span foreground="${opts.color || "#FFFFFF"}">${escapeXml(
+          opts.text
+        )}</span>`;
+
     const { data, info } = await sharp({
       text: {
-        text: `<span foreground="${opts.color}">${escapeXml(opts.text)}</span>`,
+        text: markup,
         font: "Hind Siliguri Bold",
         ...(hasFontFile ? { fontfile: fontFile } : {}),
         width: opts.maxWidth,
@@ -137,7 +181,33 @@ export async function generatePhotocardBuffer(input: {
     return { data, info };
   };
 
-  // ১. মূল সংবাদ ছবি প্রসেস করা (মুখ যেন না কাটে সেজন্য attention crop)
+  // ১. পিএনজি লোগো লোড ও সাইজ নির্ধারণ
+  let logoLayer: { data: Buffer; width: number; height: number; isWide: boolean } | null =
+    null;
+  const logoPath = resolveLogoPath();
+  if (logoPath) {
+    try {
+      const meta = await sharp(logoPath).metadata();
+      const origW = meta.width || 100;
+      const origH = meta.height || 100;
+      const isWide = origW / origH >= 1.55;
+
+      const { data, info } = await sharp(logoPath)
+        .resize({
+          width: isWide ? 380 : 68,
+          height: 68,
+          fit: "inside",
+        })
+        .png()
+        .toBuffer({ resolveWithObject: true });
+
+      logoLayer = { data, width: info.width, height: info.height, isWide };
+    } catch (err) {
+      console.error("Logo load fallback:", err);
+    }
+  }
+
+  // ২. মূল সংবাদ ছবি প্রসেস করা
   const rawPhoto = await fetchPhotoBuffer(input.image);
   const roundedMask = Buffer.from(
     `<svg width="${PHOTO_W}" height="${PHOTO_H}" xmlns="http://www.w3.org/2000/svg">
@@ -180,67 +250,87 @@ export async function generatePhotocardBuffer(input: {
       .toBuffer();
   }
 
-  // ২. সব বাংলা টেক্সট লেয়ার রেন্ডার করা
+  // ৩. বড় ও হলুদ-হাইলাইটেড শিরোনাম এবং অন্যান্য টেক্সট রেন্ডার করা
   const headlineDpi =
-    cleanTitle.length <= 45 ? 295 : cleanTitle.length <= 78 ? 255 : 220;
+    cleanTitle.length <= 40
+      ? 410
+      : cleanTitle.length <= 65
+      ? 365
+      : cleanTitle.length <= 95
+      ? 325
+      : 285;
 
-  const [brandText, categoryText, dateLabel, headlineText, footerLeft, footerRight] =
-    await Promise.all([
-      renderPangoText({
-        text: "প্রতিদিনের চিত্র",
-        color: "#FFFFFF",
-        dpi: 215,
-        maxWidth: 520,
-        maxHeight: 56,
-      }),
-      renderPangoText({
-        text: cleanCategory,
-        color: "#FFFFFF",
-        dpi: 145,
-        maxWidth: 320,
-        maxHeight: 38,
-      }),
-      renderPangoText({
-        text: dateText,
-        color: "#E2E8F0",
-        dpi: 120,
-        maxWidth: 360,
-        maxHeight: 32,
-      }),
-      renderPangoText({
-        text: cleanTitle,
-        color: "#FFFFFF",
-        dpi: headlineDpi,
-        maxWidth: 968,
-        maxHeight: 255,
-        align: "centre",
-      }),
-      renderPangoText({
-        text: "বিস্তারিত পড়ুন কমেন্টের লিংকে",
-        color: "#FDE047",
-        dpi: 138,
-        maxWidth: 560,
-        maxHeight: 38,
-      }),
-      renderPangoText({
-        text: "protidinerchitro.site",
-        color: "#FFFFFF",
-        dpi: 132,
-        maxWidth: 380,
-        maxHeight: 36,
-      }),
-    ]);
+  const headlineMarkup = buildHighlightedHeadlineMarkup(cleanTitle);
 
-  // ৩. ব্যাকগ্রাউন্ড, হেডার, ক্যাটাগরি পিল, তারিখ ব্যাজ ও ফুটার ফ্রেম (SVG)
-  const pillW = Math.min(360, categoryText.info.width + 44);
-  const pillH = 48;
+  const [
+    brandText,
+    categoryText,
+    dateLabel,
+    headlineText,
+    footerLeft,
+    footerRight,
+  ] = await Promise.all([
+    logoLayer?.isWide
+      ? Promise.resolve(null)
+      : renderPangoText({
+          text: "প্রতিদিনের চিত্র",
+          color: "#FFFFFF",
+          dpi: 255,
+          maxWidth: 500,
+          maxHeight: 62,
+        }),
+    renderPangoText({
+      text: cleanCategory,
+      color: "#FFFFFF",
+      dpi: 175,
+      maxWidth: 340,
+      maxHeight: 42,
+    }),
+    renderPangoText({
+      text: dateText,
+      color: "#F1F5F9",
+      dpi: 145,
+      maxWidth: 380,
+      maxHeight: 36,
+    }),
+    renderPangoText({
+      text: headlineMarkup,
+      isMarkup: true,
+      dpi: headlineDpi,
+      maxWidth: 992,
+      maxHeight: 274,
+      align: "centre",
+    }),
+    renderPangoText({
+      text: "বিস্তারিত পড়ুন কমেন্টের লিংকে",
+      color: "#FDE047",
+      dpi: 165,
+      maxWidth: 600,
+      maxHeight: 46,
+    }),
+    renderPangoText({
+      text: "protidinerchitro.site",
+      color: "#FFFFFF",
+      dpi: 158,
+      maxWidth: 390,
+      maxHeight: 44,
+    }),
+  ]);
+
+  // ৪. ব্যাকগ্রাউন্ড ও ফ্রেম SVG
+  const pillW = Math.min(380, categoryText.info.width + 52);
+  const pillH = 54;
   const pillX = CARD_SIZE - 44 - pillW;
-  const pillY = 30;
+  const pillY = 31;
 
-  const dateBadgeW = Math.min(400, dateLabel.info.width + 32);
-  const dateBadgeH = 38;
+  const dateBadgeW = Math.min(420, dateLabel.info.width + 36);
+  const dateBadgeH = 44;
   const dateBadgeX = PHOTO_X + PHOTO_W - dateBadgeW - 16;
   const dateBadgeY = PHOTO_Y + PHOTO_H - dateBadgeH - 16;
+
+  const fallbackAccentBar = logoLayer
+    ? ""
+    : `<rect x="44" y="31" width="10" height="54" rx="5" fill="#DC2626" />`;
 
   const frameSvg = Buffer.from(
     `<svg width="${CARD_SIZE}" height="${CARD_SIZE}" xmlns="http://www.w3.org/2000/svg">
@@ -257,89 +347,86 @@ export async function generatePhotocardBuffer(input: {
         </linearGradient>
       </defs>
 
-      <!-- মূল ব্যাকগ্রাউন্ড -->
       <rect x="0" y="0" width="${CARD_SIZE}" height="${CARD_SIZE}" fill="url(#bgGrad)" />
-
-      <!-- উপরের লাল অ্যাকসেন্ট লাইন -->
       <rect x="0" y="0" width="${CARD_SIZE}" height="8" fill="#DC2626" />
-
-      <!-- বাম পাশে ব্র্যান্ড বার -->
-      <rect x="44" y="30" width="9" height="48" rx="4" fill="#DC2626" />
-
-      <!-- ডান পাশে ক্যাটাগরি ব্যাজ -->
-      <rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="24" fill="#DC2626" />
-
-      <!-- ছবির পেছনে হালকা বর্ডার ফ্রেম -->
+      ${fallbackAccentBar}
+      <rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="27" fill="#DC2626" />
       <rect x="${PHOTO_X - 3}" y="${PHOTO_Y - 3}" width="${PHOTO_W + 6}" height="${PHOTO_H + 6}" rx="21" fill="none" stroke="#334155" stroke-width="3" />
-
-      <!-- শিরোনামের উপরে ছোট ডিভাইডার -->
-      <rect x="470" y="694" width="140" height="5" rx="2.5" fill="#DC2626" />
-
-      <!-- নিচের ব্র্যান্ড ফুটার -->
-      <rect x="0" y="994" width="${CARD_SIZE}" height="86" fill="url(#footerGrad)" />
-      <rect x="0" y="994" width="${CARD_SIZE}" height="3" fill="#EF4444" />
+      <rect x="465" y="678" width="150" height="5" rx="2.5" fill="#DC2626" />
+      <rect x="0" y="992" width="${CARD_SIZE}" height="88" fill="url(#footerGrad)" />
+      <rect x="0" y="992" width="${CARD_SIZE}" height="3" fill="#EF4444" />
     </svg>`
   );
 
   const dateBadgeSvg = Buffer.from(
     `<svg width="${dateBadgeW}" height="${dateBadgeH}" xmlns="http://www.w3.org/2000/svg">
-      <rect x="0" y="0" width="${dateBadgeW}" height="${dateBadgeH}" rx="8" fill="rgba(15,23,42,0.82)" />
+      <rect x="0" y="0" width="${dateBadgeW}" height="${dateBadgeH}" rx="9" fill="rgba(15,23,42,0.84)" />
     </svg>`
   );
 
-  // ৪. সব লেয়ার একসাথে কম্পোজিট করে চূড়ান্ত JPEG তৈরি করা
-  const headlineTop = Math.round(714 + (264 - headlineText.info.height) / 2);
+  // ৫. সব লেয়ার একসাথে কম্পোজিট করা
+  const layers: Array<{ input: Buffer; top: number; left: number }> = [];
+
+  if (logoLayer) {
+    layers.push({
+      input: logoLayer.data,
+      top: Math.max(14, Math.round(58 - logoLayer.height / 2)),
+      left: 44,
+    });
+  }
+
+  if (brandText) {
+    const brandLeft = logoLayer ? 44 + logoLayer.width + 16 : 68;
+    layers.push({
+      input: brandText.data,
+      top: Math.max(14, Math.round(58 - brandText.info.height / 2)),
+      left: brandLeft,
+    });
+  }
+
+  const headlineTop = Math.round(696 + (290 - headlineText.info.height) / 2);
   const headlineLeft = Math.round((CARD_SIZE - headlineText.info.width) / 2);
 
+  layers.push(
+    {
+      input: categoryText.data,
+      top: Math.round(pillY + (pillH - categoryText.info.height) / 2),
+      left: Math.round(pillX + (pillW - categoryText.info.width) / 2),
+    },
+    {
+      input: photoLayer,
+      top: PHOTO_Y,
+      left: PHOTO_X,
+    },
+    {
+      input: dateBadgeSvg,
+      top: dateBadgeY,
+      left: dateBadgeX,
+    },
+    {
+      input: dateLabel.data,
+      top: Math.round(dateBadgeY + (dateBadgeH - dateLabel.info.height) / 2),
+      left: Math.round(dateBadgeX + (dateBadgeW - dateLabel.info.width) / 2),
+    },
+    {
+      input: headlineText.data,
+      top: Math.max(692, headlineTop),
+      left: Math.max(44, headlineLeft),
+    },
+    {
+      input: footerLeft.data,
+      top: Math.round(1036 - footerLeft.info.height / 2),
+      left: 44,
+    },
+    {
+      input: footerRight.data,
+      top: Math.round(1036 - footerRight.info.height / 2),
+      left: CARD_SIZE - 44 - footerRight.info.width,
+    }
+  );
+
   return sharp(frameSvg)
-    .composite([
-      // ব্র্যান্ড নাম
-      {
-        input: brandText.data,
-        top: Math.round(54 - brandText.info.height / 2),
-        left: 68,
-      },
-      // ক্যাটাগরি টেক্সট
-      {
-        input: categoryText.data,
-        top: Math.round(pillY + (pillH - categoryText.info.height) / 2),
-        left: Math.round(pillX + (pillW - categoryText.info.width) / 2),
-      },
-      // মূল ছবি
-      {
-        input: photoLayer,
-        top: PHOTO_Y,
-        left: PHOTO_X,
-      },
-      // ছবির নিচে ডান কোনায় তারিখ ব্যাজ
-      {
-        input: dateBadgeSvg,
-        top: dateBadgeY,
-        left: dateBadgeX,
-      },
-      {
-        input: dateLabel.data,
-        top: Math.round(dateBadgeY + (dateBadgeH - dateLabel.info.height) / 2),
-        left: Math.round(dateBadgeX + (dateBadgeW - dateLabel.info.width) / 2),
-      },
-      // মূল শিরোনাম
-      {
-        input: headlineText.data,
-        top: Math.max(706, headlineTop),
-        left: Math.max(44, headlineLeft),
-      },
-      // ফুটার বাম ও ডান লেখা
-      {
-        input: footerLeft.data,
-        top: Math.round(996 + (84 - footerLeft.info.height) / 2),
-        left: 44,
-      },
-      {
-        input: footerRight.data,
-        top: Math.round(996 + (84 - footerRight.info.height) / 2),
-        left: CARD_SIZE - 44 - footerRight.info.width,
-      },
-    ])
+    .composite(layers)
     .jpeg({ quality: 90, mozjpeg: true })
     .toBuffer();
 }
